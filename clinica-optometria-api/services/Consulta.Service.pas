@@ -22,7 +22,6 @@ type
     function DocumentoToJSON(ADocumentoId: Integer): TJSONObject;
   public
     class procedure Inicializar;
-    constructor Create;
     function Listar: TJSONArray;
     function ObterPorId(AId: Integer): TJSONObject;
     function Criar(APacienteId: Integer; const AProcedimento, AProfissional: string;
@@ -254,12 +253,6 @@ begin
   finally
     LService.Free;
   end;
-end;
-
-constructor TConsultaService.Create;
-begin
-  inherited Create;
-  GarantirTabelas;
 end;
 
 procedure TConsultaService.GarantirTabelas;

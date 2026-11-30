@@ -61,7 +61,6 @@ class function TConfiguracaoClinicaService.Obter: TJSONObject;
 var
   LModel: TModelConfiguracaoClinica;
 begin
-  Inicializar;
   LModel := TModelConfiguracaoClinica.Create(TDatabase.Connection);
   try
     LModel.BuscaDadosTabela(1);
@@ -96,7 +95,6 @@ begin
   if Length(Texto(ADados, 'estado')) > 2 then
     raise EConfiguracaoClinicaValidacao.Create('UF deve possuir no maximo 2 caracteres');
 
-  Inicializar;
   LModel := TModelConfiguracaoClinica.Create(TDatabase.Connection);
   try
     LModel.BuscaDadosTabela(1);

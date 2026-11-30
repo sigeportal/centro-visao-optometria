@@ -69,29 +69,23 @@ class procedure TAuditoriaService.Registrar(const AUsuarioId: Integer;
   const ARecursoId: Integer; const ADetalhes: string);
 var
   LModel: TModelAuditoria;
-  LIndiceConexao: Integer;
 begin
   try
-    LIndiceConexao := TDatabase.Connection.Connected;
+    LModel := TModelAuditoria.Create(TDatabase.Connection);
     try
-      LModel := TModelAuditoria.Create(TDatabase.Connection);
-      try
-        LModel.Codigo := LModel.GeraCodigo('AUD_CODIGO');
-        LModel.DataHora := FormatDateTime('yyyy-mm-dd hh:nn:ss', Now);
-        LModel.UsuarioId := AUsuarioId;
-        LModel.UsuarioLogin := ALogin;
-        LModel.IpOrigem := AIp;
-        LModel.CorrelationId := ACorrelationId;
-        LModel.TipoOperacao := UpperCase(Trim(ATipoOperacao));
-        LModel.Recurso := UpperCase(Trim(ARecurso));
-        LModel.RecursoId := ARecursoId;
-        LModel.Detalhes := Copy(Trim(ADetalhes), 1, 500);
-        LModel.SalvaNoBanco(LIndiceConexao);
-      finally
-        LModel.Free;
-      end;
+      LModel.Codigo := LModel.GeraCodigo('AUD_CODIGO');
+      LModel.DataHora := FormatDateTime('yyyy-mm-dd hh:nn:ss', Now);
+      LModel.UsuarioId := AUsuarioId;
+      LModel.UsuarioLogin := ALogin;
+      LModel.IpOrigem := AIp;
+      LModel.CorrelationId := ACorrelationId;
+      LModel.TipoOperacao := UpperCase(Trim(ATipoOperacao));
+      LModel.Recurso := UpperCase(Trim(ARecurso));
+      LModel.RecursoId := ARecursoId;
+      LModel.Detalhes := Copy(Trim(ADetalhes), 1, 500);
+      LModel.SalvaNoBanco(0);
     finally
-      TDatabase.Connection.Disconnected(LIndiceConexao);
+      LModel.Free;
     end;
   except
     on E: Exception do

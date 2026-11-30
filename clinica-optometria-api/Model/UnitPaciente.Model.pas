@@ -4,11 +4,12 @@ interface
 
 uses
   UnitPortalORM.Model,
+  UnitTabelaBase.Model,
   System.SysUtils;
 
 type
   [TNomeTabela('PACIENTES', 'PAC_ID')]
-  TModelPaciente = class(TTabela)
+  TModelPaciente = class(TTabelaBase)
   private
     FId: Integer;
     FNome: string;

@@ -4,11 +4,12 @@ interface
 
 uses
   UnitPortalORM.Model,
+  UnitTabelaBase.Model,
   System.SysUtils;
 
 type
   [TNomeTabela('AGENDAMENTOS', 'AGD_ID')]
-  TModelAgendamento = class(TTabela)
+  TModelAgendamento = class(TTabelaBase)
   private
     FId: Integer;
     FPacienteId: Integer;

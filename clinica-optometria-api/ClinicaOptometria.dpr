@@ -43,6 +43,7 @@ uses
   Procedimento.Service in 'services\Procedimento.Service.pas',
   Storage.Service in 'services\Storage.Service.pas',
   Models.Clinica in 'Model\Models.Clinica.pas',
+  UnitTabelaBase.Model in 'Model\UnitTabelaBase.Model.pas',
   UnitAgendamento.Model in 'Model\UnitAgendamento.Model.pas',
   UnitAnamnese.Model in 'Model\UnitAnamnese.Model.pas',
   UnitConsulta.Model in 'Model\UnitConsulta.Model.pas',

@@ -17,7 +17,7 @@ type
     procedure SalvarRetorno(AQuery: TFDQuery; AConsultaId, AUsuarioId: Integer;
       const AConsultaData: TDateTime; ADados: TJSONObject);
   public
-    constructor Create;
+    class procedure Inicializar;
     function Iniciar(AAgendamentoId: Integer; out AStatus: string): Integer;
     procedure Finalizar(AConsultaId, AUsuarioId: Integer; ADados: TJSONObject);
   end;
@@ -134,10 +134,16 @@ begin
     (ASituacao = RETORNO_RECUSADO_PELO_PACIENTE);
 end;
 
-constructor TAtendimentoService.Create;
+class procedure TAtendimentoService.Inicializar;
+var
+  LService: TAtendimentoService;
 begin
-  inherited Create;
-  GarantirTabelas;
+  LService := TAtendimentoService.Create;
+  try
+    LService.GarantirTabelas;
+  finally
+    LService.Free;
+  end;
 end;
 
 procedure TAtendimentoService.GarantirTabelas;

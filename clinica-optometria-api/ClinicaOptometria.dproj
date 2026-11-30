@@ -121,6 +121,7 @@
         <DCCReference Include="services\Procedimento.Service.pas"/>
         <DCCReference Include="services\Storage.Service.pas"/>
         <DCCReference Include="Model\Models.Clinica.pas"/>
+        <DCCReference Include="Model\UnitTabelaBase.Model.pas"/>
         <DCCReference Include="Model\UnitAgendamento.Model.pas"/>
         <DCCReference Include="Model\UnitAnamnese.Model.pas"/>
         <DCCReference Include="Model\UnitConsulta.Model.pas"/>

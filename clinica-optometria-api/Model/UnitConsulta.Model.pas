@@ -4,11 +4,12 @@ interface
 
 uses
   UnitPortalORM.Model,
+  UnitTabelaBase.Model,
   System.SysUtils;
 
 type
   [TNomeTabela('CONSULTAS', 'CON_ID')]
-  TModelConsulta = class(TTabela)
+  TModelConsulta = class(TTabelaBase)
   private
     FId: Integer;
     FPacienteId: Integer;

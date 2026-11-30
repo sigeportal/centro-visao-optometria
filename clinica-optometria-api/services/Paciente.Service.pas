@@ -11,13 +11,12 @@ type
 
   TPacienteService = class
   private
-    procedure GarantirRetornoTabela;
     procedure AplicarDados(APaciente: TObject; AData: TJSONObject; AAtualizacao: Boolean);
     procedure ValidarDados(AData: TJSONObject; AAtualizacao: Boolean);
     function TemDependencias(AId: Integer): Boolean;
     function DataISO(const AValor: string): TDateTime;
   public
-    constructor Create;
+    class procedure Inicializar;
     function Listar(const ABusca: string; APage, ALimit: Integer): TJSONObject;
     function ObterPorId(AId: Integer): TJSONObject;
     function Criar(AData: TJSONObject): Integer;
@@ -45,16 +44,18 @@ uses
   Dataset.JSON.Utils,
   Storage.Service;
 
-constructor TPacienteService.Create;
-begin
-  inherited Create;
-  GarantirRetornoTabela;
-end;
-
-procedure TPacienteService.GarantirRetornoTabela;
+class procedure TPacienteService.Inicializar;
 var
+  LPaciente: TModelPaciente;
   LRetorno: TModelRetornoConsulta;
 begin
+  LPaciente := TModelPaciente.Create(TDatabase.Connection);
+  try
+    LPaciente.CriaTabela;
+  finally
+    LPaciente.Free;
+  end;
+
   LRetorno := TModelRetornoConsulta.Create(TDatabase.Connection);
   try
     LRetorno.CriaTabela;

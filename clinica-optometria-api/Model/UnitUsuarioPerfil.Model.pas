@@ -3,11 +3,12 @@ unit UnitUsuarioPerfil.Model;
 interface
 
 uses
-  UnitPortalORM.Model;
+  UnitPortalORM.Model,
+  UnitTabelaBase.Model;
 
 type
   [TNomeTabela('USUARIO_PERFIL', 'UPR_USUARIO_ID')]
-  TModelUsuarioPerfil = class(TTabela)
+  TModelUsuarioPerfil = class(TTabelaBase)
   private
     FUsuarioId: Integer;
     FPerfil: string;

@@ -3,11 +3,12 @@ unit UnitFichaSecao.Model;
 interface
 
 uses
-  UnitPortalORM.Model;
+  UnitPortalORM.Model,
+  UnitTabelaBase.Model;
 
 type
   [TNomeTabela('FICHA_SECAO', 'FSC_ID')]
-  TModelFichaSecao = class(TTabela)
+  TModelFichaSecao = class(TTabelaBase)
   private
     FId: Integer;
     FChave: string;

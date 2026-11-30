@@ -3,11 +3,12 @@ unit UnitUsuarios.Model;
 interface
 
 uses
-  UnitPortalORM.Model;
+  UnitPortalORM.Model,
+  UnitTabelaBase.Model;
 
 type
   [TNomeTabela('USUARIOS', 'USU_CODIGO')]
-  TUsuarios = class(TTabela)
+  TUsuarios = class(TTabelaBase)
   private
     FCodigo: Integer;
     FLogin: string;

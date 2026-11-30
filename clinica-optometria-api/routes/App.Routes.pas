@@ -22,6 +22,9 @@ uses
   Autorizacao.Controller,
   Funcionario.Controller,
   Catalogo.Controller,
+  Paciente.Service,
+  Agenda.Service,
+  Atendimento.Service,
   Funcionario.Service,
   Parceria.Service,
   Procedimento.Service,
@@ -55,6 +58,9 @@ begin
   TFichaClinicaService.Inicializar;
   TFichaClinicaDadosService.Inicializar;
   TConfiguracaoClinicaService.Inicializar;
+  TPacienteService.Inicializar;
+  TAgendaService.Inicializar;
+  TAtendimentoService.Inicializar;
   TConsultaService.Inicializar;
   THorse.Use(MiddlewareAuth);
 

@@ -4,7 +4,8 @@ interface
 
 uses
   {$IFDEF PORTALORM}
-  UnitPortalORM.Model;
+  UnitPortalORM.Model,
+  UnitTabelaBase.Model;
   {$ELSE}
 	UnitBancoDeDados.Model;
   {$ENDIF}
@@ -12,7 +13,7 @@ uses
 type
   [TRecursoServidor('/funcionarios')]
   [TNomeTabela('FUNCIONARIOS', 'FUN_CODIGO')]
-  TFuncionarios = class(TTabela)
+  TFuncionarios = class(TTabelaBase)
   private
     FCodigo: integer;
     FFone: string;

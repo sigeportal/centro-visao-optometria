@@ -25,6 +25,7 @@ type
     function NormalizarStatus(const AStatus: string): string;
     function TransicaoStatusPermitida(const AAtual, ANovo: string): Boolean;
   public
+    class procedure Inicializar;
     function Listar(const AInicio, AFim, AProfissionalId, AStatus: string): TJSONArray;
     function ObterPorId(AId: Integer): TJSONObject;
     function Criar(AData: TJSONObject): Integer;
@@ -97,6 +98,18 @@ begin
   LISO := Copy(Trim(AData), 1, 10) + 'T' + Trim(AHora);
   if not TryISO8601ToDate(LISO, Result) then
     raise EAgendaValidacao.Create('Data ou hora invalida');
+end;
+
+class procedure TAgendaService.Inicializar;
+var
+  LService: TAgendaService;
+begin
+  LService := TAgendaService.Create;
+  try
+    LService.GarantirTabelas;
+  finally
+    LService.Free;
+  end;
 end;
 
 procedure TAgendaService.GarantirTabelas;
@@ -375,7 +388,7 @@ var
   LQuery: TFDQuery;
   LWhere: string;
 begin
-  GarantirTabelas;
+
   LWhere := ' WHERE 1 = 1 ';
 
   LIndiceConexao := TDatabase.Connection.Connected;
@@ -435,7 +448,7 @@ var
   I: Integer;
 begin
   Result := nil;
-  GarantirTabelas;
+
 
   LIndiceConexao := TDatabase.Connection.Connected;
   try
@@ -484,7 +497,7 @@ var
   LProfissional, LProcedimento, LData, LHoraInicio, LHoraFim, LStatus: string;
   LInicio, LFim: TDateTime;
 begin
-  GarantirTabelas;
+
   LPacienteId := JsonInteger(AData, 'paciente_id', 0);
   LProfissionalId := JsonInteger(AData, 'profissional_id', 0);
   LProfissional := ObterProfissionalAtivo(LProfissionalId);
@@ -678,7 +691,7 @@ var
   LAgendamento: TModelAgendamento;
   LFinanceiro: TModelFinanceiroLancamento;
 begin
-  GarantirTabelas;
+
   LAgendamento := BuscarAgendamento(AId);
   try
     LFinanceiro := TModelFinanceiroLancamento.Create(TDatabase.Connection);

@@ -17,6 +17,12 @@ type
 
   TConstants = class
   public
+    class function DBHost: string;
+    class function DBPort: Integer;
+    class function DBName: string;
+    class function DBUser: string;
+    class function DBPass: string;
+    class function FBVendorLib: string;
     class function BancoDados: string;
     class function JWTSecret: string;
     class function JWTExpirationMinutes: Integer;
@@ -98,9 +104,47 @@ begin
   end;
 end;
 
+class function TConstants.DBHost: string;
+begin
+  Result := Trim(GetEnvironmentVariable('DB_HOST'));
+end;
+
+class function TConstants.DBPort: Integer;
+begin
+  Result := StrToIntDef(Trim(GetEnvironmentVariable('DB_PORT')), 3050);
+  if Result <= 0 then
+    Result := 3050;
+end;
+
+class function TConstants.DBName: string;
+begin
+  Result := Trim(GetEnvironmentVariable('DB_NAME'));
+  if Result.IsEmpty then
+    Result := Trim(GetEnvironmentVariable('CAMINHO_BD'));
+end;
+
+class function TConstants.DBUser: string;
+begin
+  Result := Trim(GetEnvironmentVariable('DB_USER'));
+  if Result.IsEmpty then
+    Result := 'SYSDBA';
+end;
+
+class function TConstants.DBPass: string;
+begin
+  Result := GetEnvironmentVariable('DB_PASS');
+  if Result.IsEmpty then
+    Result := 'masterkey';
+end;
+
+class function TConstants.FBVendorLib: string;
+begin
+  Result := Trim(GetEnvironmentVariable('FB_VENDOR_LIB'));
+end;
+
 class function TConstants.BancoDados: string;
 begin
-  Result := GetEnvironmentVariable('CAMINHO_BD');
+  Result := DBName;
 end;
 
 class function TConstants.StoragePath: string;
@@ -176,6 +220,9 @@ begin
 
   if (LSecret = 'Portal@3694_05557971000150140326') or (Pos('EXEMPLO', UpperCase(LSecret)) > 0) then
     raise EConfiguracaoInvalida.Create('A variavel de ambiente JWT_SECRET utiliza um valor fraco ou de exemplo.');
+
+  if DBName.IsEmpty then
+    raise EConfiguracaoInvalida.Create('A variavel de ambiente DB_NAME ou CAMINHO_BD nao esta definida.');
 end;
 
 end.

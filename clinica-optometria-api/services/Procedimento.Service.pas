@@ -118,7 +118,6 @@ var
   LQuery: iQuery;
   LStatus: string;
 begin
-  Inicializar;
   Result := TJSONArray.Create;
   LStatus := LowerCase(Trim(AStatus));
   if not MatchText(LStatus, ['', 'todos', 'ativo', 'inativo']) then
@@ -156,7 +155,6 @@ var
 begin
   if AId <= 0 then
     raise EProcedimentoValidacao.Create('Procedimento invalido');
-  Inicializar;
   LQuery := TDatabase.Query;
   LQuery.Clear;
   LQuery.Add('SELECT PRO_ID, PRO_NOME, PRO_DURACAO_MINUTOS, PRO_VALOR, PRO_ATIVO ');
@@ -173,7 +171,6 @@ class function TProcedimentoService.Criar(
 var
   LModel: TModelProcedimento;
 begin
-  Inicializar;
   Validar(ADados, 0);
   LModel := TModelProcedimento.Create(TDatabase.Connection);
   try
@@ -196,7 +193,6 @@ var
 begin
   if AId <= 0 then
     raise EProcedimentoValidacao.Create('Procedimento invalido');
-  Inicializar;
   Validar(ADados, AId);
   LModel := TModelProcedimento.Create(TDatabase.Connection);
   try
@@ -220,7 +216,6 @@ var
 begin
   if AId <= 0 then
     raise EProcedimentoValidacao.Create('Procedimento invalido');
-  Inicializar;
   LModel := TModelProcedimento.Create(TDatabase.Connection);
   try
     LModel.BuscaDadosTabela(AId);
