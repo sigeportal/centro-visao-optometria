@@ -4,11 +4,14 @@ interface
 
 uses
   System.JSON,
-  System.SysUtils;
+  System.SysUtils,
+  Horse;
 
 type
   TResponseUtils = class
   public
+    class function BodyAsJSONObject(Req: THorseRequest): TJSONObject;
+    class function BodyAsJSONArray(Req: THorseRequest): TJSONArray;
     class function Success(const AMessage: string = 'Operacao realizada com sucesso';
       const AData: TJSONValue = nil): TJSONObject; overload;
     class function Success(const AMessage: string; const AData: TJSONArray): TJSONObject; overload;
@@ -24,6 +27,30 @@ type
 implementation
 
 { TResponseUtils }
+
+class function TResponseUtils.BodyAsJSONObject(Req: THorseRequest): TJSONObject;
+var
+  LRaw: TObject;
+begin
+  Result := nil;
+  if not Assigned(Req) then
+    Exit;
+  LRaw := Req.Body<TObject>;
+  if Assigned(LRaw) and (LRaw is TJSONObject) then
+    Result := TJSONObject(LRaw);
+end;
+
+class function TResponseUtils.BodyAsJSONArray(Req: THorseRequest): TJSONArray;
+var
+  LRaw: TObject;
+begin
+  Result := nil;
+  if not Assigned(Req) then
+    Exit;
+  LRaw := Req.Body<TObject>;
+  if Assigned(LRaw) and (LRaw is TJSONArray) then
+    Result := TJSONArray(LRaw);
+end;
 
 class function TResponseUtils.Success(const AMessage: string;
   const AData: TJSONValue): TJSONObject;

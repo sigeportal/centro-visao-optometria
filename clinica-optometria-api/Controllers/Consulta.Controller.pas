@@ -210,7 +210,7 @@ begin
   Service := TFichaClinicaDadosService.Create;
   try
     try
-      LBody := Req.Body<TJSONObject>;
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
       if not Assigned(LBody) then
         raise EFichaClinicaDadosValidacao.Create('Payload invalido');
 
@@ -349,7 +349,7 @@ begin
   Service := TConsultaService.Create;
   try
     try
-      LBody := Req.Body<TJSONObject>;
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
       if not Assigned(LBody) then
         raise EConsultaValidacao.Create('Payload invalido');
 
@@ -425,7 +425,7 @@ begin
   try
     try
       LId := ParamId(Req);
-      LBody := Req.Body<TJSONObject>;
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
       if (LId <= 0) or (not Assigned(LBody)) then
         raise EConsultaValidacao.Create('Dados invalidos');
 
@@ -470,7 +470,7 @@ begin
       if LId <= 0 then
         raise EAtendimentoValidacao.Create('ID invalido');
       LUsuarioId := UsuarioIdAutenticado(Req);
-      LBody := Req.Body<TJSONObject>;
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
       Service.Finalizar(LId, LUsuarioId, LBody);
       LData := TJSONObject.Create;
       LData.AddPair('consulta_id', TJSONNumber.Create(LId));
@@ -552,7 +552,7 @@ begin
   Service := TConsultaService.Create;
   try
     try
-      LId := Service.CriarAnamnese(ParamId(Req), Req.Body<TJSONObject>);
+      LId := Service.CriarAnamnese(ParamId(Req), TResponseUtils.BodyAsJSONObject(Req));
       TAuditoriaService.Registrar(Req, 'UPDATE', 'ANAMNESE', LId, 'Gravacao de anamnese');
       SendId(Res, 'Anamnese criada com sucesso', 'id', LId, THTTPStatus.Created);
     except
@@ -582,7 +582,7 @@ begin
   try
     try
       LId := ParamId(Req);
-      Service.AtualizarAnamnese(LId, Req.Body<TJSONObject>);
+      Service.AtualizarAnamnese(LId, TResponseUtils.BodyAsJSONObject(Req));
       TAuditoriaService.Registrar(Req, 'UPDATE', 'ANAMNESE', LId, 'Gravacao de anamnese');
       SendId(Res, 'Anamnese atualizada com sucesso', 'id', LId, THTTPStatus.OK);
     except
@@ -691,7 +691,7 @@ begin
   try
     try
       LId := ParamId(Req);
-      Service.SalvarAnamnese(LId, Req.Body<TJSONObject>);
+      Service.SalvarAnamnese(LId, TResponseUtils.BodyAsJSONObject(Req));
       TAuditoriaService.Registrar(Req, 'UPDATE', 'ANAMNESE', LId, 'Gravacao de anamnese');
       SendId(Res, 'Anamnese salva com sucesso', 'consulta_id', LId, THTTPStatus.OK);
     except
@@ -768,7 +768,7 @@ begin
   Service := TConsultaService.Create;
   try
     try
-      LId := Service.CriarPrescricao(ParamId(Req), Req.Body<TJSONObject>);
+      LId := Service.CriarPrescricao(ParamId(Req), TResponseUtils.BodyAsJSONObject(Req));
       TAuditoriaService.Registrar(Req, 'UPDATE', 'PRESCRICAO', LId, 'Gravacao de prescricao');
       SendId(Res, 'Prescricao criada com sucesso', 'id', LId, THTTPStatus.Created);
     except
@@ -804,7 +804,7 @@ begin
       else
         LPrescricaoId := ParamId(Req);
 
-      Service.AtualizarPrescricao(LPrescricaoId, Req.Body<TJSONObject>, LConsultaId);
+      Service.AtualizarPrescricao(LPrescricaoId, TResponseUtils.BodyAsJSONObject(Req), LConsultaId);
       TAuditoriaService.Registrar(Req, 'UPDATE', 'PRESCRICAO', LPrescricaoId, 'Gravacao de prescricao');
       SendId(Res, 'Prescricao atualizada com sucesso', 'id', LPrescricaoId, THTTPStatus.OK);
     except
@@ -918,7 +918,7 @@ begin
   Service := TConsultaService.Create;
   try
     try
-      LId := Service.CriarDocumento(ParamId(Req), UsuarioIdAutenticado(Req), Req.Body<TJSONObject>);
+      LId := Service.CriarDocumento(ParamId(Req), UsuarioIdAutenticado(Req), TResponseUtils.BodyAsJSONObject(Req));
       SendId(Res, 'Documento criado com sucesso', 'id', LId, THTTPStatus.Created);
     except
       on E: EConsultaNaoEncontrada do
@@ -972,7 +972,7 @@ begin
   try
     try
       LId := ParamId(Req);
-      Service.AtualizarDocumento(LId, UsuarioIdAutenticado(Req), Req.Body<TJSONObject>);
+      Service.AtualizarDocumento(LId, UsuarioIdAutenticado(Req), TResponseUtils.BodyAsJSONObject(Req));
       SendId(Res, 'Documento atualizado com sucesso', 'id', LId, THTTPStatus.OK);
     except
       on E: EConsultaNaoEncontrada do
@@ -1084,7 +1084,7 @@ begin
   try
     try
       LId := Service.CriarAnexo(ParamId(Req), UsuarioIdAutenticado(Req),
-        Req.Body<TJSONObject>);
+        TResponseUtils.BodyAsJSONObject(Req));
       SendId(Res, 'Anexo vinculado com sucesso', 'id', LId, THTTPStatus.Created);
     except
       on E: EConsultaNaoEncontrada do

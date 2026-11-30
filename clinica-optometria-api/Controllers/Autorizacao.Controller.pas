@@ -168,7 +168,7 @@ var
   LCorrelationId: string;
 begin
   try
-    LBody := Req.Body<TJSONObject>;
+    LBody := TResponseUtils.BodyAsJSONObject(Req);
     if not Assigned(LBody) then
       raise EAutorizacaoValidacao.Create('Payload invalido');
 
@@ -206,7 +206,7 @@ var
 begin
   try
     LUsuarioId := StrToIntDef(Req.Params.Items['id'], 0);
-    LBody := Req.Body<TJSONObject>;
+    LBody := TResponseUtils.BodyAsJSONObject(Req);
     if (LUsuarioId <= 0) or (not Assigned(LBody)) then
       raise EAutorizacaoValidacao.Create('Dados invalidos');
 
@@ -278,7 +278,7 @@ var
 begin
   try
     LUsuarioId := StrToIntDef(Req.Params.Items['id'], 0);
-    LBody := Req.Body<TJSONObject>;
+    LBody := TResponseUtils.BodyAsJSONObject(Req);
     if (LUsuarioId <= 0) or (not Assigned(LBody)) then
       raise EAutorizacaoValidacao.Create('Dados invalidos');
 
@@ -317,7 +317,7 @@ begin
   try
     LUsuarioId := StrToIntDef(Req.Params.Items['id'], 0);
     LExecutorId := UsuarioIdAutenticado(Req);
-    LBody := Req.Body<TJSONObject>;
+    LBody := TResponseUtils.BodyAsJSONObject(Req);
     if (LUsuarioId <= 0) or (not Assigned(LBody)) then
       raise EAutorizacaoValidacao.Create('Dados invalidos');
 
@@ -377,7 +377,7 @@ var
 begin
   try
     LUsuarioId := StrToIntDef(Req.Params.Items['id'], 0);
-    LBody := Req.Body<TJSONObject>;
+    LBody := TResponseUtils.BodyAsJSONObject(Req);
     if (LUsuarioId <= 0) or (not Assigned(LBody)) then
       raise EAutorizacaoValidacao.Create('Dados invalidos');
 
@@ -491,7 +491,7 @@ begin
       Exit;
     end;
 
-    LBody := Req.Body<TJSONObject>;
+    LBody := TResponseUtils.BodyAsJSONObject(Req);
     if not Assigned(LBody) then
       raise EAutorizacaoValidacao.Create('Payload invalido');
 

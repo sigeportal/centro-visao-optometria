@@ -95,67 +95,62 @@ begin
   end;
 
   LLogConfig := THorseLoggerConsoleConfig.New
-    .SetLogFormat('${request_clientip} [${time}] ${request_method} ${request_path} -> ${response_status}');
-  try
-    THorseLoggerManager.RegisterProvider(THorseLoggerProviderConsole.New);
+    .SetLogFormat('${request_clientip} [${time}] ${request_method} ${request_path_info} -> ${response_status}');
+  THorseLoggerManager.RegisterProvider(THorseLoggerProviderConsole.New(LLogConfig));
 
-//    HorseCORS
-//      .AllowedOrigin(TConstants.CORSAllowedOrigins)
-//      .AllowedHeaders('Content-Type, Authorization, X-Requested-With, Accept, Origin')
-//      .AllowedMethods('GET, POST, PUT, DELETE, PATCH, OPTIONS')
-//      .AllowedCredentials(True);
+//  HorseCORS
+//    .AllowedOrigin(TConstants.CORSAllowedOrigins)
+//    .AllowedHeaders('Content-Type, Authorization, X-Requested-With, Accept, Origin')
+//    .AllowedMethods('GET, POST, PUT, DELETE, PATCH, OPTIONS')
+//    .AllowedCredentials(True);
 
-    THorse.Use(MiddlewareCorrelation);
-    THorse.Use(CORS);
-    THorse.Use(MiddlewareSecurityHeaders);
-    THorse.Use(Jhonson);
-    THorse.Use(THorseLoggerManager.HorseCallback);
-    THorse.Use(HandleException(
-      procedure(const E: Exception; const Req: THorseRequest; const Res: THorseResponse; var ASendException: Boolean)
-      var
-        LCorrelationId: string;
-      begin
-        ASendException := False;
-        LCorrelationId := ObterCorrelationId(Req);
-        TLogger.Error(Format('[%s] Excecao nao tratada na rota %s', [LCorrelationId, Req.RawWebRequest.PathInfo]), E);
-        Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
-          .Status(THTTPStatus.InternalServerError);
-      end
-    ));
-    THorse.Use(HorseSwagger);
+  THorse.Use(MiddlewareCorrelation);
+  THorse.Use(CORS);
+  THorse.Use(MiddlewareSecurityHeaders);
+  THorse.Use(Jhonson);
+  THorse.Use(THorseLoggerManager.HorseCallback);
+  THorse.Use(HandleException(
+    procedure(const E: Exception; const Req: THorseRequest; const Res: THorseResponse; var ASendException: Boolean)
+    var
+      LCorrelationId: string;
+    begin
+      ASendException := False;
+      LCorrelationId := ObterCorrelationId(Req);
+      TLogger.Error(Format('[%s] Excecao nao tratada na rota %s', [LCorrelationId, Req.RawWebRequest.PathInfo]), E);
+      Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
+        .Status(THTTPStatus.InternalServerError);
+    end
+  ));
+  THorse.Use(HorseSwagger);
 
-    Swagger
-      .Info
-        .Title('Centro Visao Optometria API')
-        .Description(
-          'API REST para pacientes, agenda, consultas, anamnese, prescricoes, financeiro e documentos ' +
-          'do Centro Visao Optometria.')
-        .Version('1.0.0')
-        .Contact
-          .Name('Centro Visao Optometria')
-          .Email('contato@centrovisao.local')
-          .URL('http://localhost')
-        .&End
+  Swagger
+    .Info
+      .Title('Centro Visao Optometria API')
+      .Description(
+        'API REST para pacientes, agenda, consultas, anamnese, prescricoes, financeiro e documentos ' +
+        'do Centro Visao Optometria.')
+      .Version('1.0.0')
+      .Contact
+        .Name('Centro Visao Optometria')
+        .Email('contato@centrovisao.local')
+        .URL('http://localhost')
       .&End
-      .AddBearerSecurity
-      .AddCallBack(MiddlewareAuth)
-      .&End;
+    .&End
+    .AddBearerSecurity
+    .AddCallBack(MiddlewareAuth)
+    .&End;
 
-    TAppRoutes.Routes;
+  TAppRoutes.Routes;
 
-    THorse.Port := ObterPorta;
-    THorse.Listen(
-      procedure
-      begin
-        Writeln('=================================================');
-        Writeln(' Centro Visao Optometria API - porta ', THorse.Port.ToString);
-        Writeln(' Swagger: http://localhost:', THorse.Port.ToString, '/swagger/doc/html');
-        Writeln(' Banco de Dados: ' + TConstants.BancoDados);
-        Writeln('=================================================');
-        Readln;
-      end
-    );
-  finally
-    LLogConfig.Free;
-  end;
+  THorse.Port := ObterPorta;
+  THorse.Listen(
+    procedure
+    begin
+      Writeln('=================================================');
+      Writeln(' Centro Visao Optometria API - porta ', THorse.Port.ToString);
+      Writeln(' Swagger: http://localhost:', THorse.Port.ToString, '/swagger/doc/html');
+      Writeln(' Banco de Dados: ' + TConstants.BancoDados);
+      Writeln('=================================================');
+    end
+  );
 end.

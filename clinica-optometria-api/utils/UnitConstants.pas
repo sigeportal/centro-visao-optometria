@@ -53,7 +53,8 @@ implementation
 uses
   System.StrUtils,
   System.Classes,
-  System.DateUtils
+  System.DateUtils,
+  System.IOUtils
   {$IFDEF MSWINDOWS}
   ,Winapi.Windows
   {$ENDIF}
@@ -73,12 +74,12 @@ begin
     LArquivo := ACaminho
   else if FileExists('.env') then
     LArquivo := '.env'
-  else if FileExists(ExtractFilePath(ParamStr(0)) + '.env') then
-    LArquivo := ExtractFilePath(ParamStr(0)) + '.env'
-  else if FileExists(ExtractFilePath(ParamStr(0)) + '..\.env') then
-    LArquivo := ExtractFilePath(ParamStr(0)) + '..\.env'
-  else if FileExists('clinica-optometria-api\.env') then
-    LArquivo := 'clinica-optometria-api\.env';
+  else if FileExists(TPath.Combine(ExtractFilePath(ParamStr(0)), '.env')) then
+    LArquivo := TPath.Combine(ExtractFilePath(ParamStr(0)), '.env')
+  else if FileExists(TPath.Combine(TPath.Combine(ExtractFilePath(ParamStr(0)), '..'), '.env')) then
+    LArquivo := TPath.Combine(TPath.Combine(ExtractFilePath(ParamStr(0)), '..'), '.env')
+  else if FileExists(TPath.Combine('clinica-optometria-api', '.env')) then
+    LArquivo := TPath.Combine('clinica-optometria-api', '.env');
 
   if (not LArquivo.IsEmpty) and FileExists(LArquivo) then
   begin
@@ -160,7 +161,7 @@ begin
   if not LEnv.IsEmpty then
     Result := LEnv
   else
-    Result := ExtractFilePath(ParamStr(0)) + '..\DADOS\uploads';
+    Result := TPath.Combine(TPath.Combine(TPath.Combine(ExtractFilePath(ParamStr(0)), '..'), 'DADOS'), 'uploads');
 end;
 
 class function TConstants.JWTSecret: string;

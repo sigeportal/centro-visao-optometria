@@ -84,7 +84,7 @@ var
   LBody: TJSONObject;
   LValue: TJSONValue;
 begin
-  LBody := Req.Body<TJSONObject>;
+  LBody := TResponseUtils.BodyAsJSONObject(Req);
   if not Assigned(LBody) then
     raise EParceriaValidacao.Create('Payload invalido');
   LValue := LBody.GetValue('ativo');
@@ -162,7 +162,7 @@ class procedure TCatalogoController.CriarParceria(Req: THorseRequest;
 begin
   try
     Res.Send<TJSONObject>(TResponseUtils.Success('Parceria criada com sucesso',
-      TParceriaService.Criar(Req.Body<TJSONObject>))).Status(THTTPStatus.Created);
+      TParceriaService.Criar(TResponseUtils.BodyAsJSONObject(Req)))).Status(THTTPStatus.Created);
   except on E: Exception do EnviarErro(Req, Res, E, 'CatalogoController.CriarParceria'); end;
 end;
 
@@ -171,7 +171,7 @@ class procedure TCatalogoController.AtualizarParceria(Req: THorseRequest;
 begin
   try
     Res.Send<TJSONObject>(TResponseUtils.Success('Parceria atualizada com sucesso',
-      TParceriaService.Atualizar(ParamId(Req), Req.Body<TJSONObject>)))
+      TParceriaService.Atualizar(ParamId(Req), TResponseUtils.BodyAsJSONObject(Req))))
       .Status(THTTPStatus.OK);
   except on E: Exception do EnviarErro(Req, Res, E, 'CatalogoController.AtualizarParceria'); end;
 end;
@@ -210,7 +210,7 @@ class procedure TCatalogoController.CriarProcedimento(Req: THorseRequest;
 begin
   try
     Res.Send<TJSONObject>(TResponseUtils.Success('Procedimento criado com sucesso',
-      TProcedimentoService.Criar(Req.Body<TJSONObject>))).Status(THTTPStatus.Created);
+      TProcedimentoService.Criar(TResponseUtils.BodyAsJSONObject(Req)))).Status(THTTPStatus.Created);
   except on E: Exception do EnviarErro(Req, Res, E, 'CatalogoController.CriarProcedimento'); end;
 end;
 
@@ -219,7 +219,7 @@ class procedure TCatalogoController.AtualizarProcedimento(Req: THorseRequest;
 begin
   try
     Res.Send<TJSONObject>(TResponseUtils.Success('Procedimento atualizado com sucesso',
-      TProcedimentoService.Atualizar(ParamId(Req), Req.Body<TJSONObject>)))
+      TProcedimentoService.Atualizar(ParamId(Req), TResponseUtils.BodyAsJSONObject(Req))))
       .Status(THTTPStatus.OK);
   except on E: Exception do EnviarErro(Req, Res, E, 'CatalogoController.AtualizarProcedimento'); end;
 end;

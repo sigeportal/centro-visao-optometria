@@ -56,7 +56,7 @@ var
 begin
   LPath := Trim(TConstants.StoragePath);
   if LPath = '' then
-    LPath := TPath.Combine(ExtractFilePath(ParamStr(0)), '..\DADOS\uploads');
+    LPath := TPath.Combine(TPath.Combine(TPath.Combine(ExtractFilePath(ParamStr(0)), '..'), 'DADOS'), 'uploads');
 
   if not TPath.IsPathRooted(LPath) then
     LPath := TPath.GetFullPath(TPath.Combine(ExtractFilePath(ParamStr(0)), LPath))

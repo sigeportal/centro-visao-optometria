@@ -62,7 +62,7 @@ begin
   try
     Res.Send<TJSONObject>(TResponseUtils.Success('Dados da clinica atualizados',
       TConfiguracaoClinicaService.Atualizar(UsuarioIdAutenticado(Req),
-        Req.Body<TJSONObject>))).Status(THTTPStatus.OK);
+        TResponseUtils.BodyAsJSONObject(Req)))).Status(THTTPStatus.OK);
   except
     on E: EConfiguracaoClinicaValidacao do
       Res.Send<TJSONObject>(TResponseUtils.Error(E.Message, 422))
