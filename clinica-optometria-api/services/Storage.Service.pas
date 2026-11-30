@@ -37,7 +37,8 @@ type
     class function ExtensaoDoTipo(ATipo: TTipoArquivoStorage): string;
     class function MimeTypeDoArquivo(const ACaminho: string): string;
     class function GerarNomeArquivoSeguro(const AExtensao: string): string;
-    class function DecodificarBase64(const ABase64: string; var AMimeType: string): TBytes;
+    class function DecodificarBase64(const ABase64: string; var AMimeType: string;
+      const AMaxBytes: Int64 = MAX_DOC_BYTES): TBytes;
   end;
 
 implementation
@@ -186,10 +187,12 @@ begin
   Result := GUIDToString(LGUID) + LowerCase(LExt);
 end;
 
-class function TStorageService.DecodificarBase64(const ABase64: string; var AMimeType: string): TBytes;
+class function TStorageService.DecodificarBase64(const ABase64: string; var AMimeType: string;
+  const AMaxBytes: Int64): TBytes;
 var
   LBase64Limpo: string;
   LPosVirgula, LPosPontoEVirgula: Integer;
+  LMaxBase64Len: Int64;
 begin
   LBase64Limpo := Trim(ABase64);
   if StartsText('data:', LBase64Limpo) then
@@ -208,6 +211,11 @@ begin
         LBase64Limpo := Copy(LBase64Limpo, LPosVirgula + 1, MaxInt);
     end;
   end;
+
+  LMaxBase64Len := (((AMaxBytes + 2) div 3) * 4) + 4096;
+  if Int64(Length(LBase64Limpo)) > LMaxBase64Len then
+    raise EStorageValidacao.Create(
+      Format('Conteudo base64 excede o limite maximo permitido (%d MB)', [AMaxBytes div (1024 * 1024)]));
 
   LBase64Limpo := StringReplace(LBase64Limpo, #13, '', [rfReplaceAll]);
   LBase64Limpo := StringReplace(LBase64Limpo, #10, '', [rfReplaceAll]);
@@ -246,7 +254,7 @@ begin
     raise EStorageValidacao.Create('Conteudo do documento em base64 nao informado');
 
   LMime := LowerCase(Trim(AMimeType));
-  LBytes := DecodificarBase64(AConteudoBase64, LMime);
+  LBytes := DecodificarBase64(AConteudoBase64, LMime, MAX_DOC_BYTES);
   ATamanhoBytes := Length(LBytes);
 
   if ATamanhoBytes > MAX_DOC_BYTES then
@@ -299,7 +307,7 @@ begin
     raise EStorageValidacao.Create('Conteudo da foto em base64 nao informado');
 
   LMime := LowerCase(Trim(AMimeType));
-  LBytes := DecodificarBase64(AConteudoBase64, LMime);
+  LBytes := DecodificarBase64(AConteudoBase64, LMime, MAX_FOTO_BYTES);
   LTamanhoBytes := Length(LBytes);
 
   if LTamanhoBytes > MAX_FOTO_BYTES then
@@ -348,7 +356,7 @@ begin
     raise EStorageValidacao.Create('Conteudo da foto em base64 nao informado');
 
   LMime := LowerCase(Trim(AMimeType));
-  LBytes := DecodificarBase64(AConteudoBase64, LMime);
+  LBytes := DecodificarBase64(AConteudoBase64, LMime, MAX_FOTO_BYTES);
   LTamanhoBytes := Length(LBytes);
 
   if LTamanhoBytes > MAX_FOTO_BYTES then
@@ -385,16 +393,24 @@ begin
   if Trim(ACaminhoRelativo) = '' then
     raise EStorageValidacao.Create('Caminho relativo nao informado');
 
-  if (Pos('..', ACaminhoRelativo) > 0) or TPath.IsPathRooted(ACaminhoRelativo) then
+  if (Pos(#0, ACaminhoRelativo) > 0) or (Pos(':', ACaminhoRelativo) > 0) or (Pos('..', ACaminhoRelativo) > 0) then
     raise EStorageValidacao.Create('Caminho relativo invalido ou inseguro');
 
-  LBase := DiretorioBase;
-  LRelativoNormalizado := StringReplace(ACaminhoRelativo, '/', PathDelim, [rfReplaceAll]);
+  // Normaliza separadores antes de testar caminho raiz para bloquear '\...' no POSIX
+  LRelativoNormalizado := StringReplace(Trim(ACaminhoRelativo), '/', PathDelim, [rfReplaceAll]);
   LRelativoNormalizado := StringReplace(LRelativoNormalizado, '\', PathDelim, [rfReplaceAll]);
 
+  if LRelativoNormalizado.StartsWith(PathDelim) or TPath.IsPathRooted(LRelativoNormalizado) then
+    raise EStorageValidacao.Create('Caminho relativo invalido ou inseguro');
+
+  LBase := IncludeTrailingPathDelimiter(TPath.GetFullPath(DiretorioBase));
   LCompleto := TPath.GetFullPath(TPath.Combine(LBase, LRelativoNormalizado));
 
+  {$IFDEF POSIX}
+  if not StartsStr(LBase, LCompleto) then
+  {$ELSE}
   if not StartsText(LBase, LCompleto) then
+  {$ENDIF}
     raise EStorageValidacao.Create('Tentativa de acesso a arquivo fora do diretorio permitido');
 
   Result := LCompleto;

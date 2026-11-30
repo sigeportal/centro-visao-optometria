@@ -1158,7 +1158,7 @@ begin
     LDocumento.Tipo := LTipo;
     LDocumento.Titulo := JsonString(ADados, 'titulo');
     LDocumento.NomeArquivo := JsonString(ADados, 'nome', JsonString(ADados, 'nome_arquivo'));
-    LDocumento.CaminhoArquivo := JsonString(ADados, 'url', JsonString(ADados, 'caminho_arquivo'));
+    LDocumento.CaminhoArquivo := '';
     LDocumento.MimeType := JsonString(ADados, 'mime_type');
     LDocumento.Tamanho := JsonInt(ADados, 'tamanho');
     LDocumento.DataUpload := TConstants.AgoraClinica;
@@ -1437,6 +1437,8 @@ begin
     LDoc.BuscaDadosTabela(ADocumentoId);
     if LDoc.Id <= 0 then
       raise EConsultaNaoEncontrada.Create('Documento nao encontrado');
+    if (not SameText(Trim(LDoc.Tipo), DOCUMENTO_ANEXO)) or (Trim(LDoc.CaminhoArquivo) = '') then
+      raise EConsultaNaoEncontrada.Create('Arquivo anexo nao encontrado');
 
     AConsultaId := LDoc.ConsultaId;
     ANomeArquivo := LDoc.NomeArquivo;

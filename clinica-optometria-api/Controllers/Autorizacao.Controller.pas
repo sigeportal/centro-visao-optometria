@@ -428,6 +428,12 @@ begin
       .Status(THTTPStatus.Unauthorized);
     Exit;
   end;
+  if not TAutorizacaoService.UsuarioAtivo(LUsuarioId) then
+  begin
+    Res.Send<TJSONObject>(TResponseUtils.Forbidden('Usuario inativo'))
+      .Status(THTTPStatus.Forbidden);
+    Exit;
+  end;
   ProcessarObterFoto(Req, Res, Next, LUsuarioId);
 end;
 
@@ -479,6 +485,13 @@ begin
     begin
       Res.Send<TJSONObject>(TResponseUtils.Unauthorized('Usuario nao autenticado'))
         .Status(THTTPStatus.Unauthorized);
+      Exit;
+    end;
+
+    if not TAutorizacaoService.UsuarioAtivo(LAuthUserId) then
+    begin
+      Res.Send<TJSONObject>(TResponseUtils.Forbidden('Usuario inativo'))
+        .Status(THTTPStatus.Forbidden);
       Exit;
     end;
 
@@ -603,10 +616,10 @@ begin
       Exit;
     end;
 
-    // Se for URL externa, redireciona
     if StartsText('http://', LFotoPath) or StartsText('https://', LFotoPath) then
     begin
-      Res.RedirectTo(LFotoPath);
+      Res.Send<TJSONObject>(TResponseUtils.NotFound('Foto de usuario armazenada externamente nao disponivel por esta rota'))
+        .Status(THTTPStatus.NotFound);
       Exit;
     end;
 

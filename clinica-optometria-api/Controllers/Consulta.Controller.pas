@@ -797,12 +797,20 @@ begin
   Service := TConsultaService.Create;
   try
     try
-      LConsultaId := 0;
-      LPrescricaoId := StrToIntDef(Req.Params.Items['prescricao_id'], 0);
-      if LPrescricaoId > 0 then
-        LConsultaId := ParamId(Req)
+      if Req.Params.ContainsKey('prescricao_id') then
+      begin
+        LConsultaId := ParamId(Req);
+        LPrescricaoId := StrToIntDef(Req.Params.Items['prescricao_id'], 0);
+        if (LConsultaId <= 0) or (LPrescricaoId <= 0) then
+          raise EConsultaValidacao.Create('Identificador de prescricao invalido');
+      end
       else
+      begin
+        LConsultaId := 0;
         LPrescricaoId := ParamId(Req);
+        if LPrescricaoId <= 0 then
+          raise EConsultaValidacao.Create('Identificador de prescricao invalido');
+      end;
 
       Service.AtualizarPrescricao(LPrescricaoId, TResponseUtils.BodyAsJSONObject(Req), LConsultaId);
       TAuditoriaService.Registrar(Req, 'UPDATE', 'PRESCRICAO', LPrescricaoId, 'Gravacao de prescricao');
@@ -833,12 +841,20 @@ begin
   Service := TConsultaService.Create;
   try
     try
-      LConsultaId := 0;
-      LPrescricaoId := StrToIntDef(Req.Params.Items['prescricao_id'], 0);
-      if LPrescricaoId > 0 then
-        LConsultaId := ParamId(Req)
+      if Req.Params.ContainsKey('prescricao_id') then
+      begin
+        LConsultaId := ParamId(Req);
+        LPrescricaoId := StrToIntDef(Req.Params.Items['prescricao_id'], 0);
+        if (LConsultaId <= 0) or (LPrescricaoId <= 0) then
+          raise EConsultaValidacao.Create('Identificador de prescricao invalido');
+      end
       else
+      begin
+        LConsultaId := 0;
         LPrescricaoId := ParamId(Req);
+        if LPrescricaoId <= 0 then
+          raise EConsultaValidacao.Create('Identificador de prescricao invalido');
+      end;
 
       Service.ExcluirPrescricao(LPrescricaoId, LConsultaId);
       TAuditoriaService.Registrar(Req, 'DELETE', 'PRESCRICAO', LPrescricaoId, 'Exclusao de prescricao');
@@ -1124,10 +1140,10 @@ begin
       if not Service.ObterDadosArquivoDocumento(LDocId, LConsultaId, LNomeArquivo, LCaminhoArquivo, LMimeType) then
         raise EConsultaNaoEncontrada.Create('Documento nao encontrado');
 
-      // Se for link externo, redireciona
       if StartsText('http://', LCaminhoArquivo) or StartsText('https://', LCaminhoArquivo) then
       begin
-        Res.RedirectTo(LCaminhoArquivo);
+        Res.Send<TJSONObject>(TResponseUtils.Error('Documento e um link externo e nao possui arquivo armazenado no servidor', 422))
+          .Status(THTTPStatus.UnprocessableEntity);
         Exit;
       end;
 

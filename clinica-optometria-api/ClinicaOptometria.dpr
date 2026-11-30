@@ -98,15 +98,16 @@ begin
     .SetLogFormat('${request_clientip} [${time}] ${request_method} ${request_path_info} -> ${response_status}');
   THorseLoggerManager.RegisterProvider(THorseLoggerProviderConsole.New(LLogConfig));
 
-//  HorseCORS
-//    .AllowedOrigin(TConstants.CORSAllowedOrigins)
-//    .AllowedHeaders('Content-Type, Authorization, X-Requested-With, Accept, Origin')
-//    .AllowedMethods('GET, POST, PUT, DELETE, PATCH, OPTIONS')
-//    .AllowedCredentials(True);
+  HorseCORS
+    .AllowedOrigin(TConstants.CORSAllowedOrigins)
+    .AllowedHeaders('Content-Type, Authorization, X-Requested-With, Accept, Origin')
+    .AllowedMethods('GET, POST, PUT, DELETE, PATCH, OPTIONS')
+    .ExposedHeaders('Content-Disposition, X-Correlation-Id')
+    .AllowedCredentials(False);
 
   THorse.Use(MiddlewareCorrelation);
-  THorse.Use(CORS);
   THorse.Use(MiddlewareSecurityHeaders);
+  THorse.Use(CORS);
   THorse.Use(Jhonson);
   THorse.Use(THorseLoggerManager.HorseCallback);
   THorse.Use(HandleException(
@@ -121,24 +122,27 @@ begin
         .Status(THTTPStatus.InternalServerError);
     end
   ));
-  THorse.Use(HorseSwagger);
+  if TConstants.EnableSwagger then
+  begin
+    THorse.Use(HorseSwagger);
 
-  Swagger
-    .Info
-      .Title('Centro Visao Optometria API')
-      .Description(
-        'API REST para pacientes, agenda, consultas, anamnese, prescricoes, financeiro e documentos ' +
-        'do Centro Visao Optometria.')
-      .Version('1.0.0')
-      .Contact
-        .Name('Centro Visao Optometria')
-        .Email('contato@centrovisao.local')
-        .URL('http://localhost')
+    Swagger
+      .Info
+        .Title('Centro Visao Optometria API')
+        .Description(
+          'API REST para pacientes, agenda, consultas, anamnese, prescricoes, financeiro e documentos ' +
+          'do Centro Visao Optometria.')
+        .Version('1.0.0')
+        .Contact
+          .Name('Centro Visao Optometria')
+          .Email('contato@centrovisao.local')
+          .URL('http://localhost')
+        .&End
       .&End
-    .&End
-    .AddBearerSecurity
-    .AddCallBack(MiddlewareAuth)
-    .&End;
+      .AddBearerSecurity
+      .AddCallBack(MiddlewareAuth)
+      .&End;
+  end;
 
   TAppRoutes.Routes;
 
@@ -148,7 +152,8 @@ begin
     begin
       Writeln('=================================================');
       Writeln(' Centro Visao Optometria API - porta ', THorse.Port.ToString);
-      Writeln(' Swagger: http://localhost:', THorse.Port.ToString, '/swagger/doc/html');
+      if TConstants.EnableSwagger then
+        Writeln(' Swagger: http://localhost:', THorse.Port.ToString, '/swagger/doc/html');
       Writeln(' Banco de Dados: ' + TConstants.BancoDados);
       Writeln('=================================================');
     end

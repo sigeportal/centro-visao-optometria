@@ -14,6 +14,7 @@ implementation
 
 uses
   Horse.Commons,
+  UnitConstants,
   JWT.Utils,
   Response.Utils;
 
@@ -37,7 +38,7 @@ var
   LClaims: TJSONObject;
 begin
   LPath := Req.RawWebRequest.PathInfo;
-  if LPath.StartsWith('/swagger') or
+  if (TConstants.EnableSwagger and LPath.StartsWith('/swagger')) or
      LPath.StartsWith('/v1/auth/login') or
      LPath.StartsWith('/health') or
      (SameText(Req.RawWebRequest.Method, 'GET') and

@@ -29,6 +29,7 @@ type
     class function JWTIssuer: string;
     class function JWTAudience: string;
     class function CORSAllowedOrigins: string;
+    class function EnableSwagger: Boolean;
     class function StoragePath: string;
     class function TimezoneOffsetHours: Integer;
     class function AgoraClinica: TDateTime;
@@ -54,7 +55,8 @@ uses
   System.StrUtils,
   System.Classes,
   System.DateUtils,
-  System.IOUtils
+  System.IOUtils,
+  System.Hash
   {$IFDEF MSWINDOWS}
   ,Winapi.Windows
   {$ENDIF}
@@ -212,6 +214,14 @@ begin
     Result := LEnv;
 end;
 
+class function TConstants.EnableSwagger: Boolean;
+var
+  LEnv: string;
+begin
+  LEnv := Trim(GetEnvironmentVariable('ENABLE_SWAGGER'));
+  Result := SameText(LEnv, 'true') or (LEnv = '1');
+end;
+
 class function TConstants.TimezoneOffsetHours: Integer;
 var
   LEnv: string;
@@ -243,8 +253,10 @@ begin
 end;
 
 class procedure TConstants.ValidarConfiguracaoObrigatoria;
+const
+  LEGACY_SECRET_SHA256 = '7efb49d4ed0bc2ce8c21d0937fcce8c4e74302f2ad5f8a31875da402fd3ffa3b';
 var
-  LSecret: string;
+  LSecret, LSecretUpper, LSecretHash: string;
 begin
   CarregarArquivoEnv;
   LSecret := JWTSecret;
@@ -254,8 +266,17 @@ begin
   if Length(LSecret) < 32 then
     raise EConfiguracaoInvalida.Create('A variavel de ambiente JWT_SECRET deve ter no minimo 32 caracteres.');
 
-  if (LSecret = 'Portal@3694_05557971000150140326') or (Pos('EXEMPLO', UpperCase(LSecret)) > 0) then
+  LSecretUpper := UpperCase(LSecret);
+  LSecretHash := THashSHA2.GetHashString(LSecret, THashSHA2.TSHA2Version.SHA256);
+  if SameText(LSecretHash, LEGACY_SECRET_SHA256) or
+     (Pos('EXEMPLO', LSecretUpper) > 0) or
+     (Pos('TROQUE', LSecretUpper) > 0) or
+     (Pos('CHANGE', LSecretUpper) > 0) or
+     (Pos('DEFAULT', LSecretUpper) > 0) then
     raise EConfiguracaoInvalida.Create('A variavel de ambiente JWT_SECRET utiliza um valor fraco ou de exemplo.');
+
+  if Trim(CORSAllowedOrigins) = '*' then
+    raise EConfiguracaoInvalida.Create('CORS_ALLOWED_ORIGINS nao pode ser curinga (*).');
 
   if DBName.IsEmpty then
     raise EConfiguracaoInvalida.Create('A variavel de ambiente DB_NAME ou CAMINHO_BD nao esta definida.');
