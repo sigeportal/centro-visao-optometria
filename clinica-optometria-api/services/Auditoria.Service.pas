@@ -23,6 +23,7 @@ implementation
 uses
   UnitDatabase,
   UnitAuditoria.Model,
+  UnitConstants,
   UnitFunctions,
   Correlation.Middleware,
   Autorizacao.Middleware,
@@ -74,7 +75,7 @@ begin
     LModel := TModelAuditoria.Create(TDatabase.Connection);
     try
       LModel.Codigo := LModel.GeraCodigo('AUD_CODIGO');
-      LModel.DataHora := FormatDateTime('yyyy-mm-dd hh:nn:ss', Now);
+      LModel.DataHora := FormatDateTime('yyyy-mm-dd hh:nn:ss', TConstants.AgoraClinica);
       LModel.UsuarioId := AUsuarioId;
       LModel.UsuarioLogin := ALogin;
       LModel.IpOrigem := AIp;

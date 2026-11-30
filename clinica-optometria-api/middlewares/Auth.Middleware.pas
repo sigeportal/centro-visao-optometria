@@ -4,32 +4,65 @@ interface
 
 uses
   Horse,
-  Horse.JWT,
   System.SysUtils,
   System.StrUtils,
-  UnitConstants;
+  System.JSON;
 
 procedure MiddlewareAuth(Req: THorseRequest; Res: THorseResponse; Next: TNextProc);
 
 implementation
 
+uses
+  Horse.Commons,
+  JWT.Utils,
+  Response.Utils;
+
+function ExtrairBearerToken(Req: THorseRequest): string;
+var
+  LHeader: string;
+begin
+  Result := '';
+  LHeader := Trim(Req.Headers['Authorization']);
+  if LHeader = '' then
+    LHeader := Trim(Req.Headers['authorization']);
+
+  if StartsText('Bearer ', LHeader) then
+    Result := Trim(Copy(LHeader, 8, MaxInt));
+end;
+
 procedure MiddlewareAuth(Req: THorseRequest; Res: THorseResponse; Next: TNextProc);
 var
-  path      : string;
-  SECRET_KEY: string;
+  LPath: string;
+  LToken: string;
+  LClaims: TJSONObject;
 begin
-  SECRET_KEY := TConstants.JWTSecret;
-
-  path := Req.RawWebRequest.PathInfo;
-  if (not path.StartsWith('/swagger')) and
-     (not path.StartsWith('/v1/auth/login')) and
-     (not path.StartsWith('/health')) and
-     (not (SameText(Req.RawWebRequest.Method, 'GET') and
-          (path.StartsWith('/v1/usuarios/') or path.StartsWith('/v1/auth/usuarios/') or path.StartsWith('/v1/pacientes/')) and
-          path.EndsWith('/foto'))) then
-    HorseJWT(SECRET_KEY)(Req, Res, Next)
-  else
+  LPath := Req.RawWebRequest.PathInfo;
+  if LPath.StartsWith('/swagger') or
+     LPath.StartsWith('/v1/auth/login') or
+     LPath.StartsWith('/health') or
+     (SameText(Req.RawWebRequest.Method, 'GET') and
+       (LPath.StartsWith('/v1/usuarios/') or LPath.StartsWith('/v1/auth/usuarios/') or LPath.StartsWith('/v1/pacientes/')) and
+       LPath.EndsWith('/foto')) then
+  begin
     Next;
+    Exit;
+  end;
+
+  LToken := ExtrairBearerToken(Req);
+  LClaims := TJWTUtils.ValidarECarregarClaims(LToken);
+  if not Assigned(LClaims) then
+  begin
+    Res.Send<TJSONObject>(TResponseUtils.Unauthorized('Token invalido ou expirado'))
+      .Status(THTTPStatus.Unauthorized);
+    Exit;
+  end;
+
+  Req.Session(LClaims);
+  try
+    Next;
+  finally
+    LClaims.Free;
+  end;
 end;
 
 end.

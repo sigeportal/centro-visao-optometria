@@ -30,6 +30,10 @@ type
     class function JWTAudience: string;
     class function CORSAllowedOrigins: string;
     class function StoragePath: string;
+    class function TimezoneOffsetHours: Integer;
+    class function AgoraClinica: TDateTime;
+    class function HojeClinica: TDate;
+    class function AgoraUTCUnix: Int64;
     class procedure ValidarConfiguracaoObrigatoria;
     class procedure CarregarArquivoEnv(const ACaminho: string = '');
   end;
@@ -48,7 +52,8 @@ implementation
 
 uses
   System.StrUtils,
-  System.Classes
+  System.Classes,
+  System.DateUtils
   {$IFDEF MSWINDOWS}
   ,Winapi.Windows
   {$ENDIF}
@@ -204,6 +209,36 @@ begin
     Result := CORS_DEFAULT_ORIGINS
   else
     Result := LEnv;
+end;
+
+class function TConstants.TimezoneOffsetHours: Integer;
+var
+  LEnv: string;
+begin
+  LEnv := Trim(GetEnvironmentVariable('APP_TIMEZONE_OFFSET'));
+  if LEnv.IsEmpty then
+    Result := TIMEZONE_OFFSET
+  else
+  begin
+    Result := StrToIntDef(LEnv, TIMEZONE_OFFSET);
+    if (Result < -12) or (Result > 14) then
+      Result := TIMEZONE_OFFSET;
+  end;
+end;
+
+class function TConstants.AgoraClinica: TDateTime;
+begin
+  Result := IncHour(TTimeZone.Local.ToUniversalTime(Now), TimezoneOffsetHours);
+end;
+
+class function TConstants.HojeClinica: TDate;
+begin
+  Result := DateOf(AgoraClinica);
+end;
+
+class function TConstants.AgoraUTCUnix: Int64;
+begin
+  Result := DateTimeToUnix(TTimeZone.Local.ToUniversalTime(Now), True);
 end;
 
 class procedure TConstants.ValidarConfiguracaoObrigatoria;

@@ -56,14 +56,7 @@ export function formatDate(dateStr) {
         if (p1 > 12) {
           return `${parts[1].padStart(2, '0')}/${parts[0].padStart(2, '0')}/${parts[2]}`;
         }
-        // Se partes vierem do Delphi/Windows (ex: 8/2/2026 sem zeros à esquerda ou padrão M/D/YYYY)
-        // Quando p0 e p1 <= 12: se p0 e p1 já têm 2 dígitos e vierem de um input brasileiro já formatado,
-        // manter como DD/MM/YYYY se parts[0].length === 2 && parts[1].length === 2; senão tratar M/D/YYYY
-        if (parts[0].length === 1 && parts[1].length <= 2) {
-          // Ex: 8/2/2026 ou 4/5/2026 -> vem no padrão M/D/YYYY do Delphi
-          return `${parts[1].padStart(2, '0')}/${parts[0].padStart(2, '0')}/${parts[2]}`;
-        }
-        // Fallback seguro: DD/MM/YYYY
+        // Ambos <= 12: tratar consistentemente como DD/MM/YYYY
         return `${parts[0].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[2]}`;
       }
     }

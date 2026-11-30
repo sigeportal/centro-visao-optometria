@@ -69,6 +69,8 @@ uses
   FireDAC.Stan.Param,
   UnitConnection.Model.Interfaces,
   UnitDatabase,
+  UnitConstants,
+  UnitFunctions,
   Models.Clinica,
   Atendimento.Service,
   Dataset.JSON.Utils,
@@ -204,7 +206,7 @@ begin
   if LValue = '' then
     Exit;
 
-  if (not TryISO8601ToDate(LValue, Result)) and (not TryStrToDate(LValue, Result)) then
+  if (not TryParseClinicDateTime(LValue, Result)) and (not TryStrToDate(LValue, Result)) then
     raise EConsultaValidacao.Create('Data invalida: ' + AName);
 end;
 
@@ -397,7 +399,7 @@ begin
       if LQuery.DataSet.Fields[I].IsNull then
         Result.AddPair(LowerCase(LQuery.DataSet.Fields[I].FieldName), TJSONNull.Create)
       else
-        Result.AddPair(LowerCase(LQuery.DataSet.Fields[I].FieldName), LQuery.DataSet.Fields[I].AsString);
+        Result.AddPair(LowerCase(LQuery.DataSet.Fields[I].FieldName), TDatasetJsonUtils.FieldToJSONValue(LQuery.DataSet.Fields[I]));
     end;
   end;
 end;
@@ -451,7 +453,7 @@ begin
     LProcedimento := 'Consulta';
 
   if AData <= 0 then
-    LData := Now
+    LData := TConstants.AgoraClinica
   else
     LData := AData;
 
@@ -468,7 +470,7 @@ begin
     if AData > 0 then
       LFinalizadaEm := AData
     else
-      LFinalizadaEm := Now;
+      LFinalizadaEm := TConstants.AgoraClinica;
   end
   else
     LFinalizadaEm := 0;
@@ -513,7 +515,7 @@ begin
           LQuery.ParamByName('CON_FINALIZADA_EM').Clear;
 
         LQuery.ParamByName('CON_ORIGEM').AsString := LOrigem;
-        LQuery.ParamByName('CON_CRIADO_EM').AsDateTime := Now;
+        LQuery.ParamByName('CON_CRIADO_EM').AsDateTime := TConstants.AgoraClinica;
 
         if AUsuarioId > 0 then
           LQuery.ParamByName('CON_CRIADO_POR').AsInteger := AUsuarioId
@@ -606,7 +608,7 @@ begin
       raise EConsultaNaoEncontrada.Create('Consulta nao encontrada');
 
     LConsulta.Status := STATUS_REALIZADA;
-    LConsulta.FinalizadaEm := Now;
+    LConsulta.FinalizadaEm := TConstants.AgoraClinica;
     LConsulta.SalvaNoBanco(1);
   finally
     LConsulta.Free;
@@ -730,7 +732,7 @@ begin
         if LConsulta.Data > 0 then
           LAnamnese.Data := LConsulta.Data
         else
-          LAnamnese.Data := Now;
+          LAnamnese.Data := TConstants.AgoraClinica;
       finally
         LConsulta.Free;
       end;
@@ -966,7 +968,7 @@ begin
         if LConsulta.Data > 0 then
           LPrescricao.Data := LConsulta.Data
         else
-          LPrescricao.Data := Now;
+          LPrescricao.Data := TConstants.AgoraClinica;
       finally
         LConsulta.Free;
       end;
@@ -1159,13 +1161,13 @@ begin
     LDocumento.CaminhoArquivo := JsonString(ADados, 'url', JsonString(ADados, 'caminho_arquivo'));
     LDocumento.MimeType := JsonString(ADados, 'mime_type');
     LDocumento.Tamanho := JsonInt(ADados, 'tamanho');
-    LDocumento.DataUpload := Now;
+    LDocumento.DataUpload := TConstants.AgoraClinica;
     LDocumento.Conteudo := JsonString(ADados, 'conteudo');
     LDocumento.Status := DOCUMENTO_RASCUNHO;
     LDocumento.Versao := 1;
     LDocumento.DocumentoOrigemId := 0;
     LDocumento.AtualizadoPor := AUsuarioId;
-    LDocumento.AtualizadoEm := Now;
+    LDocumento.AtualizadoEm := TConstants.AgoraClinica;
 
     if LOrigemId > 0 then
     begin
@@ -1222,7 +1224,7 @@ begin
       LDocumento.NomeArquivo := LNome;
       LDocumento.CaminhoArquivo := LURL;
       LDocumento.AtualizadoPor := AUsuarioId;
-      LDocumento.AtualizadoEm := Now;
+      LDocumento.AtualizadoEm := TConstants.AgoraClinica;
       LDocumento.SalvaNoBanco(1);
       Exit;
     end;
@@ -1244,7 +1246,7 @@ begin
     if LDocumento.Versao <= 0 then
       LDocumento.Versao := 1;
     LDocumento.AtualizadoPor := AUsuarioId;
-    LDocumento.AtualizadoEm := Now;
+    LDocumento.AtualizadoEm := TConstants.AgoraClinica;
     LDocumento.SalvaNoBanco(1);
   finally
     LDocumento.Free;
@@ -1289,9 +1291,9 @@ begin
 
     LDocumento.Status := DOCUMENTO_EMITIDO;
     LDocumento.EmitidoPor := AUsuarioId;
-    LDocumento.EmitidoEm := Now;
+    LDocumento.EmitidoEm := TConstants.AgoraClinica;
     LDocumento.AtualizadoPor := AUsuarioId;
-    LDocumento.AtualizadoEm := Now;
+    LDocumento.AtualizadoEm := TConstants.AgoraClinica;
     LDocumento.SalvaNoBanco(1);
 
     if LAnteriorId > 0 then
@@ -1303,7 +1305,7 @@ begin
         begin
           LAnterior.Status := DOCUMENTO_SUBSTITUIDO;
           LAnterior.AtualizadoPor := AUsuarioId;
-          LAnterior.AtualizadoEm := Now;
+          LAnterior.AtualizadoEm := TConstants.AgoraClinica;
           LAnterior.SalvaNoBanco(1);
         end;
       finally
@@ -1375,11 +1377,11 @@ begin
     LDocumento.Tipo := DOCUMENTO_ANEXO;
     LDocumento.Titulo := LNome;
     LDocumento.NomeArquivo := LNome;
-    LDocumento.DataUpload := Now;
+    LDocumento.DataUpload := TConstants.AgoraClinica;
     LDocumento.Status := ANEXO_VINCULADO;
     LDocumento.CriadoPor := AUsuarioId;
     LDocumento.AtualizadoPor := AUsuarioId;
-    LDocumento.AtualizadoEm := Now;
+    LDocumento.AtualizadoEm := TConstants.AgoraClinica;
 
     if LConteudoBase64 <> '' then
     begin

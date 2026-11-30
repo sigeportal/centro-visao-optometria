@@ -46,6 +46,8 @@ uses
   System.StrUtils,
   FireDAC.Comp.Client,
   UnitDatabase,
+  UnitConstants,
+  UnitFunctions,
   Dataset.JSON.Utils,
   Parceria.Service,
   Procedimento.Service;
@@ -96,7 +98,7 @@ begin
     raise EAgendaValidacao.Create('Hora e obrigatoria');
 
   LISO := Copy(Trim(AData), 1, 10) + 'T' + Trim(AHora);
-  if not TryISO8601ToDate(LISO, Result) then
+  if not TryParseClinicDateTime(LISO, Result) then
     raise EAgendaValidacao.Create('Data ou hora invalida');
 end;
 
@@ -387,6 +389,7 @@ var
   LConn: TFDConnection;
   LQuery: TFDQuery;
   LWhere: string;
+  LDataInicio, LDataFim: TDateTime;
 begin
 
   LWhere := ' WHERE 1 = 1 ';
@@ -422,9 +425,19 @@ begin
         'ORDER BY A.AGD_INICIO';
 
       if Trim(AInicio) <> '' then
-        LQuery.ParamByName('INICIO').AsDateTime := ISO8601ToDate(AInicio);
+      begin
+        if not TryParseClinicDateTime(AInicio, LDataInicio) then
+          raise EAgendaValidacao.Create('Parametro inicio invalido');
+        LQuery.ParamByName('INICIO').AsDateTime := LDataInicio;
+      end;
       if Trim(AFim) <> '' then
-        LQuery.ParamByName('FIM').AsDateTime := ISO8601ToDate(AFim);
+      begin
+        if not TryParseClinicDateTime(AFim, LDataFim) then
+          raise EAgendaValidacao.Create('Parametro fim invalido');
+        if Length(Trim(AFim)) = 10 then
+          LDataFim := LDataFim + EncodeTime(23, 59, 59, 999);
+        LQuery.ParamByName('FIM').AsDateTime := LDataFim;
+      end;
       if StrToIntDef(AProfissionalId, 0) > 0 then
         LQuery.ParamByName('PROFISSIONAL_ID').AsInteger := StrToIntDef(AProfissionalId, 0);
       if Trim(AStatus) <> '' then
@@ -479,7 +492,7 @@ begin
           if LQuery.Fields[I].IsNull then
             Result.AddPair(LowerCase(LQuery.Fields[I].FieldName), TJSONNull.Create)
           else
-            Result.AddPair(LowerCase(LQuery.Fields[I].FieldName), LQuery.Fields[I].AsString);
+            Result.AddPair(LowerCase(LQuery.Fields[I].FieldName), TDatasetJsonUtils.FieldToJSONValue(LQuery.Fields[I]));
         end;
       end;
     finally
@@ -520,9 +533,9 @@ begin
   end
   else
   begin
-    if not TryISO8601ToDate(JsonString(AData, 'inicio', ''), LInicio) then
+    if not TryParseClinicDateTime(JsonString(AData, 'inicio', ''), LInicio) then
       raise EAgendaValidacao.Create('Inicio invalido. Use formato ISO-8601');
-    if not TryISO8601ToDate(JsonString(AData, 'fim', ''), LFim) then
+    if not TryParseClinicDateTime(JsonString(AData, 'fim', ''), LFim) then
       raise EAgendaValidacao.Create('Fim invalido. Use formato ISO-8601');
   end;
 
@@ -546,7 +559,7 @@ begin
     LAgendamento.Prioridade := JsonString(AData, 'prioridade', 'normal');
     LAgendamento.ParceriaId := LParceriaId;
     LAgendamento.Observacao := JsonString(AData, 'observacao', '');
-    LAgendamento.CriadoEm := Now;
+    LAgendamento.CriadoEm := TConstants.AgoraClinica;
     LAgendamento.CriadoPor := JsonInteger(AData, 'criado_por', 0);
     LAgendamento.SalvaNoBanco(1);
     Result := LAgendamento.Id;
@@ -589,9 +602,11 @@ begin
     end
     else
     begin
-      if not TryISO8601ToDate(JsonString(AData, 'inicio', DateToISO8601(LAgendamento.Inicio)), LInicio) then
+      LInicio := LAgendamento.Inicio;
+      LFim := LAgendamento.Fim;
+      if (JsonString(AData, 'inicio', '') <> '') and (not TryParseClinicDateTime(JsonString(AData, 'inicio', ''), LInicio)) then
         raise EAgendaValidacao.Create('Inicio invalido. Use formato ISO-8601');
-      if not TryISO8601ToDate(JsonString(AData, 'fim', DateToISO8601(LAgendamento.Fim)), LFim) then
+      if (JsonString(AData, 'fim', '') <> '') and (not TryParseClinicDateTime(JsonString(AData, 'fim', ''), LFim)) then
         raise EAgendaValidacao.Create('Fim invalido. Use formato ISO-8601');
     end;
 
@@ -705,7 +720,7 @@ begin
       LFinanceiro.FormaPagamento := JsonString(AData, 'forma_pagamento', '');
       LFinanceiro.Competencia := DateOf(LAgendamento.Inicio);
       LFinanceiro.Observacoes := JsonString(AData, 'observacoes', 'Lancamento criado pela agenda');
-      LFinanceiro.DataCriacao := Now;
+      LFinanceiro.DataCriacao := TConstants.AgoraClinica;
       LFinanceiro.SalvaNoBanco(1);
 
       Result := TJSONObject.Create;

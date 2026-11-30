@@ -62,7 +62,9 @@ uses
   Storage.Service,
   Correlation.Middleware,
   Response.Utils,
-  Logger.Utils;
+  Logger.Utils,
+  UnitConstants,
+  UnitFunctions;
 
 function ParamId(Req: THorseRequest; const AName: string = 'id'): Integer;
 begin
@@ -79,7 +81,7 @@ begin
   LValue := Trim(ADados.GetValue<string>(AName, ''));
   if LValue = '' then
     Exit;
-  if (not TryISO8601ToDate(LValue, Result)) and (not TryStrToDate(LValue, Result)) then
+  if (not TryParseClinicDateTime(LValue, Result)) and (not TryStrToDate(LValue, Result)) then
     raise EConsultaValidacao.Create('Data invalida: ' + AName);
 end;
 
@@ -381,7 +383,7 @@ begin
         if LData > 0 then
           LDataStr := FormatDateTime('yyyy-mm-dd hh:nn:ss', LData)
         else
-          LDataStr := FormatDateTime('yyyy-mm-dd hh:nn:ss', Now);
+          LDataStr := FormatDateTime('yyyy-mm-dd hh:nn:ss', TConstants.AgoraClinica);
 
         if LProfissional = '' then
           LProfissional := 'Profissional';

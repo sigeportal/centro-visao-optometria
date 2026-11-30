@@ -40,6 +40,7 @@ uses
   System.IOUtils,
   FireDAC.Comp.Client,
   UnitDatabase,
+  UnitConstants,
   Models.Clinica,
   Dataset.JSON.Utils,
   Storage.Service;
@@ -209,7 +210,7 @@ begin
   if not AAtualizacao then
   begin
     LPaciente.Ativo := 1;
-    LPaciente.DataCadastro := Now;
+    LPaciente.DataCadastro := TConstants.AgoraClinica;
   end;
 end;
 
