@@ -98,11 +98,11 @@ begin
   try
     THorseLoggerManager.RegisterProvider(THorseLoggerProviderConsole.New);
 
-    HorseCORS
-      .AllowedOrigin(TConstants.CORSAllowedOrigins)
-      .AllowedHeaders('Content-Type, Authorization, X-Requested-With, Accept, Origin')
-      .AllowedMethods('GET, POST, PUT, DELETE, PATCH, OPTIONS')
-      .AllowedCredentials(True);
+//    HorseCORS
+//      .AllowedOrigin(TConstants.CORSAllowedOrigins)
+//      .AllowedHeaders('Content-Type, Authorization, X-Requested-With, Accept, Origin')
+//      .AllowedMethods('GET, POST, PUT, DELETE, PATCH, OPTIONS')
+//      .AllowedCredentials(True);
 
     THorse.Use(MiddlewareCorrelation);
     THorse.Use(CORS);
