@@ -390,7 +390,7 @@ export default function AnamneseFichaClinica({ patient, consultation, disabled =
   const [previousSheets, setPreviousSheets] = useState([]);
   const [loadingPreviousSheets, setLoadingPreviousSheets] = useState(false);
   const [previousSheetsError, setPreviousSheetsError] = useState('');
-  const [openSections, setOpenSections] = useState({ anamnese: true });
+  const [openSections, setOpenSections] = useState({});
   const [savedSection, setSavedSection] = useState('');
   const [savingAllSections, setSavingAllSections] = useState(false);
   const [clinicalConfig, setClinicalConfig] = useState(() => getStoredClinicalSections());
@@ -489,6 +489,7 @@ export default function AnamneseFichaClinica({ patient, consultation, disabled =
   useEffect(() => {
     if (saveFeedbackTimerRef.current) clearTimeout(saveFeedbackTimerRef.current);
     setSavedSection('');
+    setOpenSections({});
   }, [consultation?.id]);
 
   const markSectionSaved = (section) => {
