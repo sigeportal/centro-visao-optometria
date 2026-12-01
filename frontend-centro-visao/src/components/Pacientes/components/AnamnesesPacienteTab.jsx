@@ -188,7 +188,7 @@ function AnamnesisModal({ entry, consultationId, mode, patient, clinicInfo, cons
         ? consultations.find((c) => String(c.id) === String(targetConsultationId))
         : null;
       const printData = { ...entry, ...form };
-      const html = generateAnamnesisHtml(printData, patient, clinicInfo, consultation);
+      const html = generateAnamnesisHtml(printData, patient, clinicInfo, consultation, { onlyContent: clinicInfo?.printOnlyContent !== false });
       printAnamneseViaIframe(html);
       onNotify?.('success', 'Anamnese enviada para impressão.');
     } catch {
@@ -449,7 +449,7 @@ export default function AnamnesesPacienteTab({ patient, onNotify }) {
   const canEditClinical = can(PERMISSIONS.CLINICAL_EDIT);
   const [items, setItems] = useState([]);
   const [consultations, setConsultations] = useState([]);
-  const [clinicInfo, setClinicInfo] = useState({ name: '', cnpj: '', phone: '', address: '', city: '', state: '', cep: '' });
+  const [clinicInfo, setClinicInfo] = useState({ name: '', cnpj: '', phone: '', address: '', city: '', state: '', cep: '', printOnlyContent: true });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [deletingId, setDeletingId] = useState(null);
@@ -470,6 +470,7 @@ export default function AnamnesesPacienteTab({ patient, onNotify }) {
           city: data?.cidade || data?.city || '',
           state: data?.estado || data?.state || '',
           cep: data?.cep || '',
+          printOnlyContent: data?.imprimir_somente_conteudo !== undefined ? Boolean(data.imprimir_somente_conteudo) : true,
         });
       })
       .catch(() => {});
@@ -531,7 +532,7 @@ export default function AnamnesesPacienteTab({ patient, onNotify }) {
       const data = await obterAnamnese(item.id);
       const consultation = consultations.find((c) => String(c.id) === String(item.consulta_id || item.consultaId || data.consulta_id));
       const printData = { ...item, ...data };
-      const html = generateAnamnesisHtml(printData, patient, clinicInfo, consultation);
+      const html = generateAnamnesisHtml(printData, patient, clinicInfo, consultation, { onlyContent: clinicInfo?.printOnlyContent !== false });
       printAnamneseViaIframe(html);
       onNotify?.('success', 'Anamnese enviada para impressão.');
     } catch (errorValue) {

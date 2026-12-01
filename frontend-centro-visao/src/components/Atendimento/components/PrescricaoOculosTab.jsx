@@ -119,7 +119,8 @@ function escapeHtml(value) {
     .replaceAll('"', '&quot;').replaceAll("'", '&#039;');
 }
 
-function generatePrescriptionHtml(form, consultation, clinicInfo, item = {}) {
+function generatePrescriptionHtml(form, consultation, clinicInfo, item = {}, options = {}) {
+  const onlyContent = Boolean(options?.onlyContent);
   const isRetroactive = consultation?.isRetroactive || consultation?.origem === 'retroativa';
   const cell = (value, fallback = '—') => escapeHtml(String(value || '').trim() || fallback);
   const observations = escapeHtml(form?.observacoes || '').replaceAll('\n', '<br>');
@@ -189,7 +190,7 @@ function generatePrescriptionHtml(form, consultation, clinicInfo, item = {}) {
         line-height: 1.4;
       }
       @page {
-        margin: 12mm 15mm 15mm 15mm;
+        margin: ${onlyContent ? '20mm 15mm 20mm 15mm' : '12mm 15mm 15mm 15mm'};
         size: auto;
       }
       @media print {
@@ -198,6 +199,7 @@ function generatePrescriptionHtml(form, consultation, clinicInfo, item = {}) {
     </style>
   </head>
   <body>
+    ${onlyContent ? '' : `
     <!-- Cabeçalho Institucional -->
     <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #065f46; padding-bottom: 12px; margin-bottom: 16px;">
       <div style="display: flex; align-items: center; gap: 12px;">
@@ -215,6 +217,7 @@ function generatePrescriptionHtml(form, consultation, clinicInfo, item = {}) {
         <div>Emissão: ${new Date().toLocaleDateString('pt-BR')}</div>
       </div>
     </div>
+    `}
 
     <!-- Título do Documento -->
     <div style="text-align: center; margin-bottom: 16px;">
@@ -252,6 +255,7 @@ function generatePrescriptionHtml(form, consultation, clinicInfo, item = {}) {
       ${observations ? `<div><strong>Observações:</strong> <span style="color: #334155;">${observations}</span></div>` : ''}
     </div>
 
+    ${onlyContent ? '' : `
     <!-- Validade e Assinatura -->
     <div style="margin-top: 48px; display: flex; align-items: flex-end; justify-content: space-between; font-size: 10px;">
       <div style="color: #64748b;">
@@ -264,6 +268,7 @@ function generatePrescriptionHtml(form, consultation, clinicInfo, item = {}) {
         <div style="font-weight: bold; color: #0f172a; font-size: 11px;">Optometrista Responsável</div>
       </div>
     </div>
+    `}
   </body>
   </html>`;
 }
@@ -303,7 +308,7 @@ export default function PrescricaoOculosTab({ consultation, disabled = false, on
   const [editingId, setEditingId] = useState(null);
   const [isEditingManual, setIsEditingManual] = useState(false);
   const [backupForm, setBackupForm] = useState(null);
-  const [clinicInfo, setClinicInfo] = useState({ name: '', cnpj: '', phone: '', address: '', city: '', state: '', cep: '' });
+  const [clinicInfo, setClinicInfo] = useState({ name: '', cnpj: '', phone: '', address: '', city: '', state: '', cep: '', printOnlyContent: true });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [printingId, setPrintingId] = useState(null);
@@ -322,6 +327,7 @@ export default function PrescricaoOculosTab({ consultation, disabled = false, on
           city: data?.cidade || data?.city || '',
           state: data?.estado || data?.state || '',
           cep: data?.cep || '',
+          printOnlyContent: data?.imprimir_somente_conteudo !== undefined ? Boolean(data.imprimir_somente_conteudo) : true,
         });
       })
       .catch(() => {});
@@ -474,7 +480,7 @@ export default function PrescricaoOculosTab({ consultation, disabled = false, on
     setPrintingId(editingId || 'current');
     try {
       const currentItem = items.find((it) => String(it.id) === String(editingId)) || {};
-      const html = generatePrescriptionHtml(form, consultation, clinicInfo, currentItem);
+      const html = generatePrescriptionHtml(form, consultation, clinicInfo, currentItem, { onlyContent: clinicInfo.printOnlyContent !== false });
       printViaIframe(html);
     } catch (error) {
       onNotify?.('error', 'Não foi possível preparar a impressão.');
@@ -497,7 +503,7 @@ export default function PrescricaoOculosTab({ consultation, disabled = false, on
         doctor: item.profissional || consultation?.doctor,
         procedure: item.procedimento || consultation?.procedure,
       };
-      const html = generatePrescriptionHtml(formItem, historicalConsultation, clinicInfo, item);
+      const html = generatePrescriptionHtml(formItem, historicalConsultation, clinicInfo, item, { onlyContent: clinicInfo.printOnlyContent !== false });
       printViaIframe(html);
     } catch (error) {
       onNotify?.('error', 'Não foi possível preparar a impressão.');

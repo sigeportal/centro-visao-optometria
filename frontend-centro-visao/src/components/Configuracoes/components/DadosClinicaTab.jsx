@@ -113,6 +113,28 @@ export default function DadosClinicaTab({
             className="clinical-input font-medium"
           />
         </div>
+
+        <div className="sm:col-span-2 pt-3 border-t border-slate-100">
+          <span className="clinical-label !mb-2 block">
+            Preferência de Impressão (Receitas, Anamneses e Documentos)
+          </span>
+          <label className="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200/90 bg-slate-50/70 hover:bg-forest-50/30 cursor-pointer transition-colors">
+            <input
+              type="checkbox"
+              checked={clinicData.printOnlyContent !== false}
+              onChange={(e) => setClinicData({ ...clinicData, printOnlyContent: e.target.checked })}
+              className="w-4 h-4 mt-0.5 rounded accent-forest-700 cursor-pointer shrink-0"
+            />
+            <div>
+              <span className="font-bold text-xs text-slate-900 block">
+                Imprimir somente receita/conteúdo (sem cabeçalho da clínica e sem rodapé)
+              </span>
+              <span className="text-[11px] text-slate-500 block mt-0.5">
+                Mantém a impressão limpa para uso em papel timbrado pré-impresso que já possui cabeçalho e rodapé próprios. Desmarque se desejar imprimir o cabeçalho institucional da clínica e o rodapé gerados pelo sistema.
+              </span>
+            </div>
+          </label>
+        </div>
       </div>
 
       <div className="flex justify-end pt-3 border-t border-slate-100">

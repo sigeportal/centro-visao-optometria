@@ -19,6 +19,7 @@ type
     FCidade: string;
     FEstado: string;
     FCep: string;
+    FImprimirSomenteConteudo: SmallInt;
     FAtualizadoPor: Integer;
     FAtualizadoEm: TDateTime;
   public
@@ -45,6 +46,9 @@ type
 
     [TCampo('CFG_CEP', 'VARCHAR(10)')]
     property Cep: string read FCep write FCep;
+
+    [TCampo('CFG_IMPRIMIR_SOMENTE_CONTEUDO', 'SMALLINT DEFAULT 1 NOT NULL')]
+    property ImprimirSomenteConteudo: SmallInt read FImprimirSomenteConteudo write FImprimirSomenteConteudo;
 
     [TCampo('CFG_ATUALIZADO_POR', 'INTEGER')]
     property AtualizadoPor: Integer read FAtualizadoPor write FAtualizadoPor;

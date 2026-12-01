@@ -6,6 +6,7 @@ import {
 } from '../../../api/consultas';
 import { obterDadosClinica } from '../../../api/configuracoes';
 import { formatCPF, formatPhone } from '../../../utils/formatters';
+import { sanitizeDocumentHtml } from '../../../utils/sanitizeHtml';
 
 const TYPES = [
   { code: 'atestado', label: 'Atestado' }, { code: 'laudo', label: 'Laudo' },
@@ -16,40 +17,34 @@ const TYPES = [
 const errorMessage = (error) => error?.response?.data?.error?.message || error?.response?.data?.message || error?.message || 'Não foi possível concluir a operação.';
 const esc = (value) => String(value || '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#039;');
 
+function parseLocalDate(value) {
+  if (!value) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  const text = String(value).trim();
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (iso) {
+    const [, y, m, d, hh = '0', mm = '0', ss = '0'] = iso;
+    const dt = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss));
+    return Number.isNaN(dt.getTime()) ? null : dt;
+  }
+  const parsed = new Date(text);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 function formatDate(value = new Date(), long = false) {
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
+  const date = parseLocalDate(value);
+  if (!date) return '';
   return date.toLocaleDateString('pt-BR', long ? { day: '2-digit', month: 'long', year: 'numeric' } : undefined);
 }
 
 function ageFrom(value) {
   if (!value) return '';
-  const birth = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(birth.getTime())) return '';
+  const birth = parseLocalDate(value);
+  if (!birth) return '';
   const today = new Date();
   let age = today.getFullYear() - birth.getFullYear();
   if (today < new Date(today.getFullYear(), birth.getMonth(), birth.getDate())) age -= 1;
   return `${age} ${age === 1 ? 'ano' : 'anos'}`;
-}
-
-function sanitizeHtml(html) {
-  const doc = new DOMParser().parseFromString(`<div>${html || ''}</div>`, 'text/html');
-  const allowed = new Set(['DIV', 'P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'H1', 'H2', 'H3', 'UL', 'OL', 'LI', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'SPAN', 'SMALL']);
-  [...doc.body.querySelectorAll('*')].forEach((node) => {
-    if (!allowed.has(node.tagName)) { node.replaceWith(...node.childNodes); return; }
-    [...node.attributes].forEach((attribute) => {
-      const name = attribute.name.toLowerCase();
-      if ((name === 'colspan' || name === 'rowspan') && /^\d{1,2}$/.test(attribute.value)) return;
-      if (name === 'style') {
-        const match = attribute.value.match(/text-align\s*:\s*(left|center|right|justify)/i);
-        if (match) node.setAttribute('style', `text-align: ${match[1].toLowerCase()}`);
-        else node.removeAttribute(attribute.name);
-        return;
-      }
-      node.removeAttribute(attribute.name);
-    });
-  });
-  return doc.body.firstElementChild?.innerHTML || '';
 }
 
 const header = (title, clinic) => `<div style="text-align: center"><h1>${esc(clinic?.nome || 'CENTRO VISÃO OPTOMETRIA')}</h1><h2>${esc(title)}</h2></div>`;
@@ -84,11 +79,13 @@ function createTemplate(type, consultation, visualAcuity = {}, clinic = {}) {
   return `${header('ATESTADO', clinic)}<p style="text-align: center">Atesto, para os devidos fins, que <strong>${patient}</strong>, inscrito(a) no CPF ${cpf}, esteve sob meus cuidados e foi atendido(a) em ${formatDate(consultation.date)}, às ${esc(consultation.time)}, quando realizou exame optométrico para avaliação do sistema visual e motor.</p>${signature(consultation)}<p style="text-align: center">${issued}</p>${footer(clinic)}`;
 }
 
-function printDocument(data, popup) {
+function printDocument(data, popup, { onlyContent = false } = {}) {
   popup.document.open();
   popup.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(data?.titulo || 'Documento clínico')}</title><style>
-  @page{size:A4;margin:16mm}body{color:#1f2937;font:12px Arial,sans-serif;line-height:1.55;margin:0}h1{color:#173f7a;font-size:22px;margin:8px 0 2px}h2{font-size:17px;margin:4px 0 42px}p{margin:14px 0}ul{list-style:disc;padding-left:24px}ol{list-style:decimal;padding-left:24px}table{border-collapse:collapse;width:100%;margin:22px 0}th,td{border:1px solid #6b7280;padding:9px;text-align:center}th{background:#e5e7eb}small{display:block;border-top:1px solid #9ca3af;padding-top:10px;text-align:center;font-size:9px}</style></head><body>${sanitizeHtml(data?.conteudo)}<script>window.onload=()=>window.print();<\/script></body></html>`);
+  @page{size:A4;margin:${onlyContent ? '22mm 16mm 22mm 16mm' : '16mm'}}body{color:#1f2937;font:12px Arial,sans-serif;line-height:1.55;margin:0}h1{color:#173f7a;font-size:22px;margin:8px 0 2px}h2{font-size:17px;margin:4px 0 42px}p{margin:14px 0}ul{list-style:disc;padding-left:24px}ol{list-style:decimal;padding-left:24px}table{border-collapse:collapse;width:100%;margin:22px 0}th,td{border:1px solid #6b7280;padding:9px;text-align:center}th{background:#e5e7eb}small{display:block;border-top:1px solid #9ca3af;padding-top:10px;text-align:center;font-size:9px}${onlyContent ? 'h1,small,p:has(> small){display:none!important}h2{margin-top:0!important}' : ''}</style></head><body>${sanitizeDocumentHtml(data?.conteudo)}</body></html>`);
   popup.document.close();
+  popup.focus();
+  window.setTimeout(() => { if (!popup.closed) popup.print(); }, 150);
 }
 
 const statusLabel = (status) => status === 'emitido' ? 'Emitido' : status === 'substituido' ? 'Substituído' : 'Rascunho';
@@ -96,6 +93,7 @@ const statusLabel = (status) => status === 'emitido' ? 'Emitido' : status === 's
 export default function DocumentosAtestadosTab({ consultation, disabled = false, onNotify }) {
   const editorRef = useRef(null);
   const timerRef = useRef(null);
+  const lastEmittedRef = useRef('');
   const [view, setView] = useState('editor');
   const [type, setType] = useState('atestado');
   const [content, setContent] = useState('');
@@ -109,6 +107,7 @@ export default function DocumentosAtestadosTab({ consultation, disabled = false,
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const onlyContent = clinic?.imprimir_somente_conteudo !== undefined ? Boolean(clinic.imprimir_somente_conteudo) : true;
 
   const loadDocuments = useCallback(async (signal) => {
     const items = await listarDocumentosConsulta(consultation.id, { signal });
@@ -133,18 +132,33 @@ export default function DocumentosAtestadosTab({ consultation, disabled = false,
   }, [consultation.id, loadDocuments, onNotify]);
 
   useEffect(() => { if (!loading && !content) setContent(createTemplate(type, consultation, visualAcuity, clinic)); }, [clinic, content, consultation, loading, type, visualAcuity]);
-  useEffect(() => { if (!loading && editorRef.current && editorRef.current.innerHTML !== content) editorRef.current.innerHTML = content; }, [content, loading, view]);
+  useEffect(() => {
+    if (!loading && editorRef.current) {
+      const safe = sanitizeDocumentHtml(content);
+      if (editorRef.current.innerHTML !== safe && (safe !== lastEmittedRef.current || editorRef.current.innerHTML === '')) {
+        editorRef.current.innerHTML = safe;
+      }
+    }
+  }, [content, loading, view]);
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
 
   const resetEditor = (nextType = type) => {
+    lastEmittedRef.current = '';
     setType(nextType); setContent(createTemplate(nextType, consultation, visualAcuity, clinic)); setCurrentId(null);
     setOriginId(null); setStatus('rascunho'); setVersion(1); setSaved(false); setView('editor');
   };
-  const execute = (command) => { editorRef.current?.focus(); document.execCommand(command, false); setContent(editorRef.current?.innerHTML || ''); };
+  const syncEditorContent = () => {
+    if (!editorRef.current) return '';
+    const clean = sanitizeDocumentHtml(editorRef.current.innerHTML);
+    lastEmittedRef.current = clean;
+    setContent(clean);
+    return clean;
+  };
+  const execute = (command) => { editorRef.current?.focus(); document.execCommand(command, false); syncEditorContent(); };
 
   const save = async () => {
     if (disabled || saving || status !== 'rascunho') return currentId;
-    const clean = sanitizeHtml(editorRef.current?.innerHTML || content);
+    const clean = sanitizeDocumentHtml(editorRef.current?.innerHTML || content);
     if (!clean.trim()) { onNotify?.('error', 'O conteúdo do documento é obrigatório.'); return null; }
     setSaving(true); setSaved(false);
     try {
@@ -166,7 +180,7 @@ export default function DocumentosAtestadosTab({ consultation, disabled = false,
       const id = status === 'rascunho' ? await save() : currentId;
       if (!id) { popup.close(); return; }
       if (status === 'rascunho') await emitirDocumentoConsulta(id);
-      printDocument(await obterImpressaoDocumento(id), popup); setStatus('emitido'); await loadDocuments();
+      printDocument(await obterImpressaoDocumento(id), popup, { onlyContent }); setStatus('emitido'); await loadDocuments();
       onNotify?.('success', 'Documento emitido e preparado para impressão.');
     } catch (error) { popup.close(); onNotify?.('error', errorMessage(error)); }
   };
@@ -175,7 +189,8 @@ export default function DocumentosAtestadosTab({ consultation, disabled = false,
     setLoading(true);
     try {
       const data = await obterDocumentoConsulta(item.id);
-      setType(data.tipo || 'atestado'); setContent(data.conteudo || ''); setView('editor');
+      lastEmittedRef.current = '';
+      setType(data.tipo || 'atestado'); setContent(sanitizeDocumentHtml(data.conteudo || '')); setView('editor');
       setCurrentId(asVersion ? null : data.id); setOriginId(asVersion ? data.id : null);
       setStatus(asVersion ? 'rascunho' : (data.status || 'rascunho')); setVersion((Number(data.versao) || 1) + (asVersion ? 1 : 0));
     } catch (error) { onNotify?.('error', errorMessage(error)); } finally { setLoading(false); }
@@ -184,7 +199,7 @@ export default function DocumentosAtestadosTab({ consultation, disabled = false,
   const reprint = async (item) => {
     const popup = window.open('', '_blank');
     if (!popup) { onNotify?.('error', 'O navegador bloqueou a janela de impressão.'); return; }
-    try { printDocument(await obterImpressaoDocumento(item.id), popup); } catch (error) { popup.close(); onNotify?.('error', errorMessage(error)); }
+    try { printDocument(await obterImpressaoDocumento(item.id), popup, { onlyContent }); } catch (error) { popup.close(); onNotify?.('error', errorMessage(error)); }
   };
   const readOnly = disabled || status !== 'rascunho';
 
@@ -309,7 +324,20 @@ export default function DocumentosAtestadosTab({ consultation, disabled = false,
                 ref={editorRef}
                 contentEditable={!readOnly}
                 suppressContentEditableWarning
-                onInput={(event) => setContent(event.currentTarget.innerHTML)}
+                onInput={syncEditorContent}
+                onBlur={() => {
+                  const clean = syncEditorContent();
+                  if (editorRef.current && editorRef.current.innerHTML !== clean) editorRef.current.innerHTML = clean;
+                }}
+                onPaste={(event) => {
+                  if (readOnly) return;
+                  event.preventDefault();
+                  const html = event.clipboardData?.getData('text/html');
+                  const plain = event.clipboardData?.getData('text/plain') || '';
+                  if (html) document.execCommand('insertHTML', false, sanitizeDocumentHtml(html));
+                  else if (plain) document.execCommand('insertText', false, plain);
+                  syncEditorContent();
+                }}
                 className="document-editor mx-auto min-h-[680px] w-full max-w-[794px] bg-white border border-slate-200/80 rounded-xl px-8 py-10 md:px-14 md:py-12 text-xs leading-relaxed text-slate-700 shadow-modal focus:outline-none focus:ring-2 focus:ring-forest-500/20 [&_h1]:text-xl [&_h1]:font-bold [&_h1]:text-forest-900 [&_h2]:text-base [&_h2]:font-bold [&_h2]:mt-2 [&_h2]:mb-8 [&_p]:my-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_table]:w-full [&_table]:border-collapse [&_table]:my-6 [&_th]:border [&_th]:border-slate-300 [&_th]:bg-slate-100 [&_th]:p-2.5 [&_td]:border [&_td]:border-slate-300 [&_td]:p-2.5 [&_td]:text-center [&_small]:block [&_small]:border-t [&_small]:border-slate-200 [&_small]:pt-3 [&_small]:text-[10px] [&_small]:text-center"
               />
             </div>

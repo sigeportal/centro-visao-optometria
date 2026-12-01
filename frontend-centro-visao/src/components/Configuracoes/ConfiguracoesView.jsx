@@ -30,7 +30,7 @@ export default function ConfiguracoesView() {
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   // Clinic info state
-  const [clinicData, setClinicData] = useState({ name: '', cnpj: '', phone: '', address: '', city: '', state: '', cep: '' });
+  const [clinicData, setClinicData] = useState({ name: '', cnpj: '', phone: '', address: '', city: '', state: '', cep: '', printOnlyContent: true });
   const [clinicLoading, setClinicLoading] = useState(false);
   const [clinicSaving, setClinicSaving] = useState(false);
   const [clinicError, setClinicError] = useState('');
@@ -60,6 +60,7 @@ export default function ConfiguracoesView() {
       .then((data) => setClinicData({
         name: data.nome || '', cnpj: data.cnpj || '', phone: data.telefone || '',
         address: data.endereco || '', city: data.cidade || '', state: data.estado || '', cep: data.cep || '',
+        printOnlyContent: data?.imprimir_somente_conteudo !== undefined ? Boolean(data.imprimir_somente_conteudo) : true,
       }))
       .catch((error) => {
         if (error?.code !== 'ERR_CANCELED') setClinicError(error?.response?.data?.error?.message || error?.message || 'Não foi possível carregar os dados da clínica.');
@@ -75,10 +76,12 @@ export default function ConfiguracoesView() {
       const data = await atualizarDadosClinica({
         nome: clinicData.name, cnpj: clinicData.cnpj, telefone: clinicData.phone,
         endereco: clinicData.address, cidade: clinicData.city, estado: clinicData.state, cep: clinicData.cep,
+        imprimir_somente_conteudo: clinicData.printOnlyContent !== false,
       });
       setClinicData({
         name: data.nome || '', cnpj: data.cnpj || '', phone: data.telefone || '',
         address: data.endereco || '', city: data.cidade || '', state: data.estado || '', cep: data.cep || '',
+        printOnlyContent: data?.imprimir_somente_conteudo !== undefined ? Boolean(data.imprimir_somente_conteudo) : true,
       });
       triggerSuccessToast();
     } catch (error) {

@@ -1,4 +1,5 @@
 import { formatCPF, formatCNPJ, formatCEP, formatPhone } from './formatters';
+import { sanitizeRichTextHtml } from './sanitizeHtml';
 
 function escapeHtml(value) {
   return String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -85,7 +86,8 @@ function asBoolean(value) {
   return ['1', 'true', 'sim', 'yes'].includes(String(value || '').trim().toLowerCase());
 }
 
-export function generateAnamnesisHtml(data = {}, patient = {}, clinicInfo = {}, consultation = {}) {
+export function generateAnamnesisHtml(data = {}, patient = {}, clinicInfo = {}, consultation = {}, options = {}) {
+  const onlyContent = Boolean(options?.onlyContent);
   // Unifica campos se vier do formato form ou do formato API
   const motivoPrincipal = data.motivoPrincipal || data.motivo_principal || data.queixa_principal || '—';
   const dataUltimoExame = data.dataUltimoExame || data.data_ultimo_exame;
@@ -210,8 +212,10 @@ export function generateAnamnesisHtml(data = {}, patient = {}, clinicInfo = {}, 
       .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
       .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
       .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; }
+      .obs-rich ul { list-style: disc; padding-left: 18px; margin: 2px 0; }
+      .obs-rich ol { list-style: decimal; padding-left: 18px; margin: 2px 0; }
       @page {
-        margin: 12mm 15mm 15mm 15mm;
+        margin: ${onlyContent ? '20mm 15mm 20mm 15mm' : '12mm 15mm 15mm 15mm'};
         size: auto;
       }
       @media print {
@@ -221,6 +225,7 @@ export function generateAnamnesisHtml(data = {}, patient = {}, clinicInfo = {}, 
     </style>
   </head>
   <body>
+    ${onlyContent ? '' : `
     <!-- Cabeçalho Institucional -->
     <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #065f46; padding-bottom: 12px; margin-bottom: 14px;">
       <div style="display: flex; align-items: center; gap: 12px;">
@@ -238,6 +243,7 @@ export function generateAnamnesisHtml(data = {}, patient = {}, clinicInfo = {}, 
         <div>Emissão: ${new Date().toLocaleDateString('pt-BR')}</div>
       </div>
     </div>
+    `}
 
     <!-- Título Principal -->
     <div style="text-align: center; margin-bottom: 12px;">
@@ -302,7 +308,7 @@ export function generateAnamnesisHtml(data = {}, patient = {}, clinicInfo = {}, 
       ${observacoesGerais ? `
         <div style="margin-top: 8px;">
           <strong style="color: #0f172a; font-size: 10.5px;">Observações Gerais / Histórico:</strong>
-          <div style="margin-top: 2px; color: #334155; font-size: 11px; white-space: pre-wrap; line-height: 1.4;">${escapeHtml(observacoesGerais)}</div>
+          <div class="obs-rich" style="margin-top: 2px; color: #334155; font-size: 11px; white-space: pre-wrap; line-height: 1.4;">${sanitizeRichTextHtml(observacoesGerais)}</div>
         </div>
       ` : ''}
     </div>
@@ -376,6 +382,7 @@ export function generateAnamnesisHtml(data = {}, patient = {}, clinicInfo = {}, 
       </div>
     ` : ''}
 
+    ${onlyContent ? '' : `
     <!-- Rodapé e Assinatura -->
     <div style="margin-top: 36px; display: flex; align-items: flex-end; justify-content: space-between; font-size: 9.5px; break-inside: avoid;">
       <div style="color: #64748b; max-width: 420px; line-height: 1.35;">
@@ -388,6 +395,7 @@ export function generateAnamnesisHtml(data = {}, patient = {}, clinicInfo = {}, 
         <div style="font-weight: bold; color: #0f172a; font-size: 11px;">Optometrista Responsável</div>
       </div>
     </div>
+    `}
   </body>
   </html>`;
 }

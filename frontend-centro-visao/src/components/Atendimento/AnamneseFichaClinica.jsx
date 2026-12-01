@@ -394,7 +394,7 @@ export default function AnamneseFichaClinica({ patient, consultation, disabled =
   const [savedSection, setSavedSection] = useState('');
   const [savingAllSections, setSavingAllSections] = useState(false);
   const [clinicalConfig, setClinicalConfig] = useState(() => getStoredClinicalSections());
-  const [clinicInfo, setClinicInfo] = useState({ name: '', cnpj: '', phone: '', address: '', city: '', state: '', cep: '' });
+  const [clinicInfo, setClinicInfo] = useState({ name: '', cnpj: '', phone: '', address: '', city: '', state: '', cep: '', printOnlyContent: true });
   const [printingAnamnese, setPrintingAnamnese] = useState(false);
   const [loadingAnamnesis, setLoadingAnamnesis] = useState(false);
   const [savingAnamnesis, setSavingAnamnesis] = useState(false);
@@ -559,6 +559,7 @@ export default function AnamneseFichaClinica({ patient, consultation, disabled =
           city: data?.cidade || data?.city || '',
           state: data?.estado || data?.state || '',
           cep: data?.cep || '',
+          printOnlyContent: data?.imprimir_somente_conteudo !== undefined ? Boolean(data.imprimir_somente_conteudo) : true,
         });
       })
       .catch(() => {});
@@ -576,7 +577,7 @@ export default function AnamneseFichaClinica({ patient, consultation, disabled =
         birthDate: consultation?.patientBirthDate,
         phone: consultation?.patientPhone,
       };
-      const html = generateAnamnesisHtml(anamneseData, patientData, clinicInfo, consultation);
+      const html = generateAnamnesisHtml(anamneseData, patientData, clinicInfo, consultation, { onlyContent: clinicInfo.printOnlyContent !== false });
       printAnamneseViaIframe(html);
       onNotify?.('success', 'Anamnese enviada para impressão.');
     } catch {
