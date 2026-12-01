@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, History, Loader2, Lock, Pencil, Printer, RotateCcw, Save, Unlock } from 'lucide-react';
+import { Check, Copy, History, Loader2, Lock, Pencil, Printer, RotateCcw, Save, Unlock } from 'lucide-react';
 import {
   atualizarPrescricaoConsulta,
   criarPrescricaoConsulta,
   listarPrescricoesConsulta,
 } from '../../../api/consultas';
+import { listarPrescricoesPaciente } from '../../../api/pacientes';
 import { obterDadosClinica } from '../../../api/configuracoes';
+import { parseApiDateTime } from '../../../domain/agenda';
 import { formatCPF, formatCNPJ, formatCEP, formatPhone, formatDiopter, formatAxis } from '../../../utils/formatters';
 
 const EMPTY_EYE = { esferico: '', cilindrico: '', eixo: '', av: '', prisma: '', dnp: '' };
@@ -33,10 +35,27 @@ function dateInput(value) {
 
 function formatDate(value) {
   if (value instanceof Date) return value.toLocaleDateString('pt-BR');
+  const parsed = parseApiDateTime(value);
+  if (parsed) return parsed.toLocaleDateString('pt-BR');
   const iso = dateInput(value);
   if (!iso) return value ? String(value) : 'Data não informada';
   const [year, month, day] = iso.split('-');
   return `${day}/${month}/${year}`;
+}
+
+function isPastPrescription(item, currentConsultation) {
+  if (!item || !currentConsultation?.id) return false;
+  if (String(item.consulta_id) === String(currentConsultation.id)) return false;
+
+  const itemDate = parseApiDateTime(item.consulta_data || item.data);
+  const currentDate = currentConsultation.date instanceof Date
+    ? currentConsultation.date
+    : parseApiDateTime(currentConsultation.date);
+
+  if (itemDate && currentDate && itemDate.getTime() !== currentDate.getTime()) {
+    return itemDate.getTime() < currentDate.getTime();
+  }
+  return Number(item.consulta_id) < Number(currentConsultation.id);
 }
 
 function calculateNearEye(farEye, addition, currentNearEye = {}) {
@@ -278,6 +297,8 @@ function printViaIframe(html) {
 export default function PrescricaoOculosTab({ consultation, disabled = false, onNotify }) {
   const [subTab, setSubTab] = useState('atual');
   const [items, setItems] = useState([]);
+  const [historyItems, setHistoryItems] = useState([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const [isEditingManual, setIsEditingManual] = useState(false);
@@ -338,6 +359,31 @@ export default function PrescricaoOculosTab({ consultation, disabled = false, on
     return () => controller.abort();
   }, [reloadPrescription]);
 
+  useEffect(() => {
+    if (!consultation?.patientId || !consultation?.id) {
+      setHistoryItems([]);
+      return undefined;
+    }
+    const controller = new AbortController();
+    setLoadingHistory(true);
+    listarPrescricoesPaciente(consultation.patientId, { signal: controller.signal })
+      .then((allPrescriptions) => {
+        if (controller.signal.aborted) return;
+        setHistoryItems(
+          allPrescriptions.filter((item) => isPastPrescription(item, consultation)),
+        );
+      })
+      .catch((error) => {
+        if (error?.code !== 'ERR_CANCELED') {
+          onNotify?.('error', errorMessage(error, 'Não foi possível carregar o histórico de prescrições do paciente.'));
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingHistory(false);
+      });
+    return () => controller.abort();
+  }, [consultation, onNotify]);
+
   // Escuta atualizações automáticas vindas do RX Final da Ficha Clínica
   useEffect(() => {
     const handlePrescriptionUpdated = (event) => {
@@ -393,12 +439,14 @@ export default function PrescricaoOculosTab({ consultation, disabled = false, on
     setBackupForm(null);
   };
 
-  const edit = (item) => {
-    setEditingId(item.id);
+  const copyFromHistory = (item) => {
+    if (disabled) return;
+    setBackupForm(JSON.parse(JSON.stringify(form)));
     setForm(toForm(item));
     setSaved(false);
-    setIsEditingManual(false);
+    setIsEditingManual(true);
     setSubTab('atual');
+    onNotify?.('info', 'Dados copiados para a prescrição atual. Clique em "Salvar Alterações" para gravar nesta consulta.');
   };
 
   const save = async () => {
@@ -440,7 +488,16 @@ export default function PrescricaoOculosTab({ consultation, disabled = false, on
     setPrintingId(item.id);
     try {
       const formItem = toForm(item);
-      const html = generatePrescriptionHtml(formItem, consultation, clinicInfo, item);
+      const historicalConsultation = {
+        ...consultation,
+        id: item.consulta_id || consultation?.id,
+        date: parseApiDateTime(item.consulta_data || item.data) || consultation?.date,
+        isRetroactive: item.origem === 'retroativa',
+        createdAt: parseApiDateTime(item.criado_em),
+        doctor: item.profissional || consultation?.doctor,
+        procedure: item.procedimento || consultation?.procedure,
+      };
+      const html = generatePrescriptionHtml(formItem, historicalConsultation, clinicInfo, item);
       printViaIframe(html);
     } catch (error) {
       onNotify?.('error', 'Não foi possível preparar a impressão.');
@@ -468,7 +525,7 @@ export default function PrescricaoOculosTab({ consultation, disabled = false, on
             className={`px-3.5 py-1.5 font-bold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-all ${subTab === 'historico' ? 'bg-forest-700 text-white shadow-hairline' : 'text-slate-600 hover:text-slate-900'}`}
           >
             <History className="w-3.5 h-3.5" />
-            <span>Histórico ({items.length})</span>
+            <span>Histórico ({historyItems.length})</span>
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -647,35 +704,56 @@ export default function PrescricaoOculosTab({ consultation, disabled = false, on
         </fieldset>
       ) : (
         <div className="p-5 sm:p-6">
-          {loading ? (
-            <Loading label="Carregando histórico..." />
-          ) : items.length === 0 ? (
+          {loadingHistory ? (
+            <Loading label="Carregando histórico de prescrições..." />
+          ) : historyItems.length === 0 ? (
             <div className="min-h-40 border border-dashed border-slate-200 rounded-2xl flex items-center justify-center font-bold text-slate-400">
-              Nenhuma prescrição cadastrada
+              Nenhuma prescrição de consultas anteriores encontrada para este paciente
             </div>
           ) : (
             <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-2xl overflow-hidden shadow-hairline">
-              {items.map((item) => (
+              {historyItems.map((item) => (
                 <article key={item.id} className="p-4 sm:p-5 space-y-3 hover:bg-forest-50/20 transition-colors">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <div className="font-bold text-slate-900">
-                        #{item.id} · {item.titulo || EMPTY_FORM.titulo}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-slate-900">
+                          #{item.id} · {item.titulo || EMPTY_FORM.titulo}
+                        </span>
+                        {item.consulta_id && (
+                          <span className="font-mono text-[10px] font-bold text-forest-800 bg-forest-50 border border-forest-200/80 px-2 py-0.5 rounded-md">
+                            Consulta #{item.consulta_id}
+                          </span>
+                        )}
                       </div>
-                      <div className="mt-0.5 text-[10.5px] text-slate-400">
-                        <span>Emitida em {formatDate(item.data)}</span>
+                      <div className="mt-0.5 text-[10.5px] text-slate-500 flex flex-wrap items-center gap-2">
+                        <span>Atendimento em <strong className="text-slate-700">{formatDate(item.consulta_data || item.data)}</strong></span>
+                        {item.profissional && (
+                          <>
+                            <span>•</span>
+                            <span>{item.profissional}</span>
+                          </>
+                        )}
+                        {item.procedimento && (
+                          <>
+                            <span>•</span>
+                            <span>{item.procedimento}</span>
+                          </>
+                        )}
                       </div>
                     </div>
                     <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => edit(item)}
-                        disabled={disabled}
-                        title="Editar prescrição"
-                        className="btn-secondary p-2"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
+                      {!disabled && (
+                        <button
+                          type="button"
+                          onClick={() => copyFromHistory(item)}
+                          title="Copiar valores para a prescrição atual"
+                          className="btn-secondary py-1.5 px-2.5 text-xs inline-flex items-center gap-1.5"
+                        >
+                          <Copy className="w-3.5 h-3.5 text-forest-700" />
+                          <span>Copiar para atual</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handlePrintItem(item)}
@@ -691,6 +769,19 @@ export default function PrescricaoOculosTab({ consultation, disabled = false, on
                     <EyeSummary eye="OD" item={item} />
                     <EyeSummary eye="OE" item={item} />
                   </div>
+                  {(item.modo === 'longe_perto' || item.adicao || item.lente || item.observacoes) && (
+                    <div className="flex flex-wrap gap-3 text-[11px] text-slate-600 bg-slate-50/70 border border-slate-200/70 rounded-xl px-3 py-2">
+                      {item.adicao && (
+                        <span><strong className="text-slate-800">Adição:</strong> {item.adicao}</span>
+                      )}
+                      {item.lente && (
+                        <span><strong className="text-slate-800">Lente:</strong> {item.lente}</span>
+                      )}
+                      {item.observacoes && (
+                        <span className="truncate max-w-xl" title={item.observacoes}><strong className="text-slate-800">Obs.:</strong> {item.observacoes}</span>
+                      )}
+                    </div>
+                  )}
                 </article>
               ))}
             </div>

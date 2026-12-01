@@ -25,6 +25,7 @@ type
     function Excluir(AId: Integer): Boolean;
     function ListarAnamneses(APacienteId: Integer): TJSONArray;
     function ListarConsultas(APacienteId: Integer): TJSONArray;
+    function ListarPrescricoes(APacienteId: Integer): TJSONArray;
     function ListarRetornos(APacienteId: Integer): TJSONArray;
     function ListarFinanceiro(APacienteId: Integer): TJSONArray;
     function ListarDocumentos(APacienteId: Integer): TJSONArray;
@@ -539,6 +540,52 @@ begin
         'CON_PROCEDIMENTO AS PROCEDIMENTO, CON_STATUS AS STATUS, ' +
         'CON_ORIGEM AS ORIGEM, CON_CRIADO_EM AS CRIADO_EM, CON_OBSERVACOES AS OBSERVACOES ' +
         'FROM CONSULTAS WHERE CON_PACIENTE_ID = :PACIENTE_ID ORDER BY CON_DATA DESC';
+      LQuery.ParamByName('PACIENTE_ID').AsInteger := APacienteId;
+      LQuery.Open;
+      Result := TDatasetJsonUtils.QueryToJSONArray(LQuery);
+    finally
+      LQuery.Free;
+    end;
+  finally
+    TDatabase.Connection.Disconnected(LIndiceConexao);
+  end;
+end;
+
+function TPacienteService.ListarPrescricoes(APacienteId: Integer): TJSONArray;
+var
+  LQuery: TFDQuery;
+  LIndiceConexao: Integer;
+  LConn: TFDConnection;
+begin
+  if APacienteId <= 0 then
+    raise EPacienteValidacao.Create('Paciente invalido');
+
+  LIndiceConexao := TDatabase.Connection.Connected;
+  try
+    LConn := TFDConnection(TDatabase.Connection.GetListaConexoes[LIndiceConexao]);
+    LQuery := TFDQuery.Create(nil);
+    try
+      LQuery.Connection := LConn;
+      LQuery.SQL.Text :=
+        'SELECT R.REC_ID AS ID, R.REC_CONSULTA_ID AS CONSULTA_ID, R.REC_TITULO AS TITULO, R.REC_MODO AS MODO, ' +
+        'R.REC_OD_ESFERICO AS OD_ESFERICO, R.REC_OD_CILINDRICO AS OD_CILINDRICO, R.REC_OD_EIXO AS OD_EIXO, ' +
+        'R.REC_OD_AV AS OD_AV, R.REC_OD_PRISMA AS OD_PRISMA, R.REC_OD_DNP AS OD_DNP, ' +
+        'R.REC_OE_ESFERICO AS OE_ESFERICO, R.REC_OE_CILINDRICO AS OE_CILINDRICO, R.REC_OE_EIXO AS OE_EIXO, ' +
+        'R.REC_OE_AV AS OE_AV, R.REC_OE_PRISMA AS OE_PRISMA, R.REC_OE_DNP AS OE_DNP, ' +
+        'R.REC_OD_PERTO_ESFERICO AS OD_PERTO_ESFERICO, R.REC_OD_PERTO_CILINDRICO AS OD_PERTO_CILINDRICO, ' +
+        'R.REC_OD_PERTO_EIXO AS OD_PERTO_EIXO, R.REC_OD_PERTO_AV AS OD_PERTO_AV, ' +
+        'R.REC_OD_PERTO_PRISMA AS OD_PERTO_PRISMA, R.REC_OD_PERTO_DNP AS OD_PERTO_DNP, ' +
+        'R.REC_OE_PERTO_ESFERICO AS OE_PERTO_ESFERICO, R.REC_OE_PERTO_CILINDRICO AS OE_PERTO_CILINDRICO, ' +
+        'R.REC_OE_PERTO_EIXO AS OE_PERTO_EIXO, R.REC_OE_PERTO_AV AS OE_PERTO_AV, ' +
+        'R.REC_OE_PERTO_PRISMA AS OE_PERTO_PRISMA, R.REC_OE_PERTO_DNP AS OE_PERTO_DNP, ' +
+        'R.REC_ADICAO AS ADICAO, R.REC_LENTE AS LENTE, R.REC_OBSERVACOES AS OBSERVACOES, R.REC_DATA AS DATA, ' +
+        'C.CON_DATA AS CONSULTA_DATA, C.CON_PROFISSIONAL AS PROFISSIONAL, C.CON_PROCEDIMENTO AS PROCEDIMENTO, ' +
+        'C.CON_ORIGEM AS ORIGEM, C.CON_CRIADO_EM AS CRIADO_EM, C.CON_STATUS AS CONSULTA_STATUS ' +
+        'FROM PRESCRICOES R ' +
+        'JOIN CONSULTAS C ON C.CON_ID = R.REC_CONSULTA_ID ' +
+        'WHERE C.CON_PACIENTE_ID = :PACIENTE_ID ' +
+        'AND COALESCE(LOWER(C.CON_STATUS), '''') <> ''cancelada'' ' +
+        'ORDER BY COALESCE(C.CON_DATA, R.REC_DATA) DESC, R.REC_ID DESC';
       LQuery.ParamByName('PACIENTE_ID').AsInteger := APacienteId;
       LQuery.Open;
       Result := TDatasetJsonUtils.QueryToJSONArray(LQuery);

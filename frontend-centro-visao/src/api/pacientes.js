@@ -36,6 +36,11 @@ export async function listarConsultasPaciente(id, options = {}) {
   return Array.isArray(response.data?.data) ? response.data.data : [];
 }
 
+export async function listarPrescricoesPaciente(id, options = {}) {
+  const response = await api.get(`/v1/pacientes/${id}/prescricoes`, { signal: options.signal });
+  return Array.isArray(response.data?.data) ? response.data.data : [];
+}
+
 export async function listarRetornosPaciente(id, options = {}) {
   const response = await api.get(`/v1/pacientes/${id}/retornos`, { signal: options.signal });
   return Array.isArray(response.data?.data) ? response.data.data : [];

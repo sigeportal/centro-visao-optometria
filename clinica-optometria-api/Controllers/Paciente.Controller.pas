@@ -18,6 +18,7 @@ type
     class procedure Excluir(Req: THorseRequest; Res: THorseResponse; Next: TProc);
     class procedure ListarAnamneses(Req: THorseRequest; Res: THorseResponse; Next: TProc);
     class procedure ListarConsultas(Req: THorseRequest; Res: THorseResponse; Next: TProc);
+    class procedure ListarPrescricoes(Req: THorseRequest; Res: THorseResponse; Next: TProc);
     class procedure ListarRetornos(Req: THorseRequest; Res: THorseResponse; Next: TProc);
     class procedure ListarFinanceiro(Req: THorseRequest; Res: THorseResponse; Next: TProc);
     class procedure ListarDocumentos(Req: THorseRequest; Res: THorseResponse; Next: TProc);
@@ -99,6 +100,7 @@ begin
   THorse.Group.Prefix('/v1/pacientes').Delete('/:id', AutorizarRota(PERM_PACIENTE_EXCLUIR, Excluir));
   THorse.Group.Prefix('/v1/pacientes').Get('/:id/anamneses', AutorizarRota(PERM_CLINICO_CONSULTAR, ListarAnamneses));
   THorse.Group.Prefix('/v1/pacientes').Get('/:id/consultas', AutorizarRota(PERM_CONSULTA_RESUMO, ListarConsultas));
+  THorse.Group.Prefix('/v1/pacientes').Get('/:id/prescricoes', AutorizarRota(PERM_CLINICO_CONSULTAR, ListarPrescricoes));
   THorse.Group.Prefix('/v1/pacientes').Get('/:id/retornos', AutorizarRota(PERM_CLINICO_CONSULTAR, ListarRetornos));
   THorse.Group.Prefix('/v1/pacientes').Get('/:id/financeiro', AutorizarRota(PERM_FINANCEIRO_CONSULTAR, ListarFinanceiro));
   THorse.Group.Prefix('/v1/pacientes').Get('/:id/documentos', AutorizarRota(PERM_CLINICO_CONSULTAR, ListarDocumentos));
@@ -460,6 +462,38 @@ begin
       begin
         LCorrelationId := ObterCorrelationId(Req);
         TLogger.Error(Format('[%s] %s', [LCorrelationId, 'PacienteController.ListarConsultas']), E);
+        Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
+          .Status(THTTPStatus.InternalServerError);
+      end;
+    end;
+  finally
+    Service.Free;
+  end;
+end;
+
+class procedure TPacienteController.ListarPrescricoes(Req: THorseRequest; Res: THorseResponse; Next: TProc);
+var
+  Service: TPacienteService;
+  LId: Integer;
+  LCorrelationId: string;
+begin
+  Service := TPacienteService.Create;
+  try
+    try
+      LId := StrToIntDef(Req.Params.Items['id'], 0);
+      if LId <= 0 then
+      begin
+        Res.Send<TJSONObject>(TResponseUtils.Error('ID invalido', 422))
+          .Status(THTTPStatus.UnprocessableEntity);
+        Exit;
+      end;
+      Res.Send<TJSONObject>(TResponseUtils.Success('Prescricoes do paciente listadas com sucesso', Service.ListarPrescricoes(LId)))
+        .Status(THTTPStatus.OK);
+    except
+      on E: Exception do
+      begin
+        LCorrelationId := ObterCorrelationId(Req);
+        TLogger.Error(Format('[%s] %s', [LCorrelationId, 'PacienteController.ListarPrescricoes']), E);
         Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
           .Status(THTTPStatus.InternalServerError);
       end;
