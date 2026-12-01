@@ -130,7 +130,7 @@ var
   LBody: TJSONObject;
 begin
   try
-    LBody := Req.Body<TJSONObject>;
+    LBody := TResponseUtils.BodyAsJSONObject(Req);
     Res.Send<TJSONObject>(TResponseUtils.Success(
       'Funcionario criado com sucesso',
       TFuncionarioService.Criar(LBody))).Status(THTTPStatus.Created);
@@ -146,7 +146,7 @@ var
   LBody: TJSONObject;
 begin
   try
-    LBody := Req.Body<TJSONObject>;
+    LBody := TResponseUtils.BodyAsJSONObject(Req);
     Res.Send<TJSONObject>(TResponseUtils.Success(
       'Funcionario atualizado com sucesso',
       TFuncionarioService.Atualizar(ParamId(Req), LBody))).Status(THTTPStatus.OK);
@@ -163,7 +163,7 @@ var
   LAtivoValue: TJSONValue;
 begin
   try
-    LBody := Req.Body<TJSONObject>;
+    LBody := TResponseUtils.BodyAsJSONObject(Req);
     if not Assigned(LBody) then
       raise EFuncionarioValidacao.Create('Payload invalido');
     LAtivoValue := LBody.GetValue('ativo');

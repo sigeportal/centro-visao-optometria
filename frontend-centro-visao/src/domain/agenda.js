@@ -86,11 +86,7 @@ export function parseApiDateTime(value) {
       month = n1;
       day = n2;
     } else {
-      // Ambos <= 12: testa Date nativo primeiro
-      const nativeDate = new Date(text);
-      if (!Number.isNaN(nativeDate.getTime())) {
-        return nativeDate;
-      }
+      // Ambos <= 12 sem AM/PM: assumir padrão brasileiro DD/MM/YYYY
       day = n1;
       month = n2;
     }

@@ -3,11 +3,12 @@ unit UnitAuditoria.Model;
 interface
 
 uses
-  UnitPortalORM.Model;
+  UnitPortalORM.Model,
+  UnitTabelaBase.Model;
 
 type
   [TNomeTabela('AUDITORIA_LOGS', 'AUD_CODIGO')]
-  TModelAuditoria = class(TTabela)
+  TModelAuditoria = class(TTabelaBase)
   private
     FCodigo: Integer;
     FDataHora: string;

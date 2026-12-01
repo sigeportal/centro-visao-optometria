@@ -5,27 +5,45 @@ function escapeHtml(value) {
     .replaceAll('"', '&quot;').replaceAll("'", '&#039;');
 }
 
+function parseLocalDate(value) {
+  if (!value) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  const text = String(value).trim();
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (iso) {
+    const [, y, m, d, hh = '0', mm = '0', ss = '0'] = iso;
+    const dt = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss));
+    return Number.isNaN(dt.getTime()) ? null : dt;
+  }
+  const br = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (br) {
+    const [, p1, p2, y, hh = '0', mm = '0', ss = '0'] = br;
+    const day = Number(p2) > 12 ? Number(p2) : Number(p1);
+    const month = Number(p2) > 12 ? Number(p1) : Number(p2);
+    const dt = new Date(Number(y), month - 1, day, Number(hh), Number(mm), Number(ss));
+    return Number.isNaN(dt.getTime()) ? null : dt;
+  }
+  const parsed = new Date(text);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 function formatDate(value) {
   if (!value) return '—';
-  const text = String(value).trim();
-  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (match) return `${match[3]}/${match[2]}/${match[1]}`;
-  const d = new Date(value);
-  if (!Number.isNaN(d.getTime())) return d.toLocaleDateString('pt-BR');
-  return text;
+  const d = parseLocalDate(value);
+  if (d) return d.toLocaleDateString('pt-BR');
+  return escapeHtml(String(value).trim());
 }
 
 function formatDateTime(value) {
   if (!value) return '—';
-  const d = new Date(value);
-  if (!Number.isNaN(d.getTime())) return d.toLocaleString('pt-BR');
-  return String(value);
+  const d = parseLocalDate(value);
+  if (d) return d.toLocaleString('pt-BR');
+  return escapeHtml(String(value));
 }
 
 function ageFrom(birthDate) {
-  if (!birthDate) return '';
-  const birth = new Date(birthDate);
-  if (Number.isNaN(birth.getTime())) return '';
+  const birth = parseLocalDate(birthDate);
+  if (!birth) return '';
   const today = new Date();
   let age = today.getFullYear() - birth.getFullYear();
   if (today < new Date(today.getFullYear(), birth.getMonth(), birth.getDate())) age -= 1;

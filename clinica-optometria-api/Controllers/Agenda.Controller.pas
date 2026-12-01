@@ -264,27 +264,32 @@ var
 begin
   Service := TAgendaService.Create;
   try
-    Res.Send<TJSONObject>(
-      TResponseUtils.Success(
-        'Agenda listada com sucesso',
-        Service.Listar(
-          QueryParam(Req, 'inicio'),
-          QueryParam(Req, 'fim'),
-          QueryParam(Req, 'profissional_id'),
-          QueryParam(Req, 'status')
+    try
+      Res.Send<TJSONObject>(
+        TResponseUtils.Success(
+          'Agenda listada com sucesso',
+          Service.Listar(
+            QueryParam(Req, 'inicio'),
+            QueryParam(Req, 'fim'),
+            QueryParam(Req, 'profissional_id'),
+            QueryParam(Req, 'status')
+          )
         )
-      )
-    ).Status(THTTPStatus.OK);
-  except
-    on E: Exception do
-    begin
-      LCorrelationId := ObterCorrelationId(Req);
-      TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.Listar']), E);
-      Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
-        .Status(THTTPStatus.InternalServerError);
+      ).Status(THTTPStatus.OK);
+    except
+      on E: EAgendaValidacao do
+        EnviarValidacao(Res, E.Message);
+      on E: Exception do
+      begin
+        LCorrelationId := ObterCorrelationId(Req);
+        TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.Listar']), E);
+        Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
+          .Status(THTTPStatus.InternalServerError);
+      end;
     end;
+  finally
+    Service.Free;
   end;
-  Service.Free;
 end;
 
 class procedure TAgendaController.ObterPorId(Req: THorseRequest; Res: THorseResponse; Next: TProc);
@@ -296,33 +301,36 @@ var
 begin
   Service := TAgendaService.Create;
   try
-    LId := ParamId(Req);
-    if LId <= 0 then
-    begin
-      EnviarValidacao(Res, 'ID invalido');
-      Exit;
-    end;
+    try
+      LId := ParamId(Req);
+      if LId <= 0 then
+      begin
+        EnviarValidacao(Res, 'ID invalido');
+        Exit;
+      end;
 
-    LObj := Service.ObterPorId(LId);
-    if not Assigned(LObj) then
-    begin
-      Res.Send<TJSONObject>(TResponseUtils.NotFound('Agendamento'))
-        .Status(THTTPStatus.NotFound);
-      Exit;
-    end;
+      LObj := Service.ObterPorId(LId);
+      if not Assigned(LObj) then
+      begin
+        Res.Send<TJSONObject>(TResponseUtils.NotFound('Agendamento'))
+          .Status(THTTPStatus.NotFound);
+        Exit;
+      end;
 
-    Res.Send<TJSONObject>(TResponseUtils.Success('Agendamento encontrado', LObj))
-      .Status(THTTPStatus.OK);
-  except
-    on E: Exception do
-    begin
-      LCorrelationId := ObterCorrelationId(Req);
-      TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.ObterPorId']), E);
-      Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
-        .Status(THTTPStatus.InternalServerError);
+      Res.Send<TJSONObject>(TResponseUtils.Success('Agendamento encontrado', LObj))
+        .Status(THTTPStatus.OK);
+    except
+      on E: Exception do
+      begin
+        LCorrelationId := ObterCorrelationId(Req);
+        TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.ObterPorId']), E);
+        Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
+          .Status(THTTPStatus.InternalServerError);
+      end;
     end;
+  finally
+    Service.Free;
   end;
-  Service.Free;
 end;
 
 class procedure TAgendaController.Criar(Req: THorseRequest; Res: THorseResponse; Next: TProc);
@@ -334,28 +342,31 @@ var
 begin
   Service := TAgendaService.Create;
   try
-    LBody := Req.Body<TJSONObject>;
-    if not Assigned(LBody) then
-    begin
-      EnviarValidacao(Res, 'Payload invalido');
-      Exit;
-    end;
+    try
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
+      if not Assigned(LBody) then
+      begin
+        EnviarValidacao(Res, 'Payload invalido');
+        Exit;
+      end;
 
-    LIdGerado := Service.Criar(LBody);
-    Res.Send<TJSONObject>(TResponseUtils.Success('Agendamento criado com sucesso', IdJson(LIdGerado)))
-      .Status(THTTPStatus.Created);
-  except
-    on E: EAgendaValidacao do
-      EnviarValidacao(Res, E.Message);
-    on E: Exception do
-    begin
-      LCorrelationId := ObterCorrelationId(Req);
-      TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.Criar']), E);
-      Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
-        .Status(THTTPStatus.InternalServerError);
+      LIdGerado := Service.Criar(LBody);
+      Res.Send<TJSONObject>(TResponseUtils.Success('Agendamento criado com sucesso', IdJson(LIdGerado)))
+        .Status(THTTPStatus.Created);
+    except
+      on E: EAgendaValidacao do
+        EnviarValidacao(Res, E.Message);
+      on E: Exception do
+      begin
+        LCorrelationId := ObterCorrelationId(Req);
+        TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.Criar']), E);
+        Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
+          .Status(THTTPStatus.InternalServerError);
+      end;
     end;
+  finally
+    Service.Free;
   end;
-  Service.Free;
 end;
 
 class procedure TAgendaController.Atualizar(Req: THorseRequest; Res: THorseResponse; Next: TProc);
@@ -367,29 +378,32 @@ var
 begin
   Service := TAgendaService.Create;
   try
-    LId := ParamId(Req);
-    LBody := Req.Body<TJSONObject>;
-    if (LId <= 0) or (not Assigned(LBody)) then
-    begin
-      EnviarValidacao(Res, 'Dados invalidos');
-      Exit;
-    end;
+    try
+      LId := ParamId(Req);
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
+      if (LId <= 0) or (not Assigned(LBody)) then
+      begin
+        EnviarValidacao(Res, 'Dados invalidos');
+        Exit;
+      end;
 
-    Service.Atualizar(LId, LBody);
-    Res.Send<TJSONObject>(TResponseUtils.Success('Agendamento atualizado com sucesso', IdJson(LId)))
-      .Status(THTTPStatus.OK);
-  except
-    on E: EAgendaValidacao do
-      EnviarValidacao(Res, E.Message);
-    on E: Exception do
-    begin
-      LCorrelationId := ObterCorrelationId(Req);
-      TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.Atualizar']), E);
-      Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
-        .Status(THTTPStatus.InternalServerError);
+      Service.Atualizar(LId, LBody);
+      Res.Send<TJSONObject>(TResponseUtils.Success('Agendamento atualizado com sucesso', IdJson(LId)))
+        .Status(THTTPStatus.OK);
+    except
+      on E: EAgendaValidacao do
+        EnviarValidacao(Res, E.Message);
+      on E: Exception do
+      begin
+        LCorrelationId := ObterCorrelationId(Req);
+        TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.Atualizar']), E);
+        Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
+          .Status(THTTPStatus.InternalServerError);
+      end;
     end;
+  finally
+    Service.Free;
   end;
-  Service.Free;
 end;
 
 class procedure TAgendaController.AlterarStatus(Req: THorseRequest; Res: THorseResponse; Next: TProc);
@@ -402,32 +416,35 @@ var
 begin
   Service := TAgendaService.Create;
   try
-    LId := ParamId(Req);
-    LBody := Req.Body<TJSONObject>;
-    if (LId <= 0) or (not Assigned(LBody)) then
-    begin
-      EnviarValidacao(Res, 'Dados invalidos');
-      Exit;
-    end;
+    try
+      LId := ParamId(Req);
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
+      if (LId <= 0) or (not Assigned(LBody)) then
+      begin
+        EnviarValidacao(Res, 'Dados invalidos');
+        Exit;
+      end;
 
-    LStatus := LBody.GetValue<string>('status', '');
-    Service.AlterarStatus(LId, LStatus);
-    LData := IdJson(LId);
-    LData.AddPair('status', LStatus);
-    Res.Send<TJSONObject>(TResponseUtils.Success('Status atualizado com sucesso', LData))
-      .Status(THTTPStatus.OK);
-  except
-    on E: EAgendaValidacao do
-      EnviarValidacao(Res, E.Message);
-    on E: Exception do
-    begin
-      LCorrelationId := ObterCorrelationId(Req);
-      TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.AlterarStatus']), E);
-      Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
-        .Status(THTTPStatus.InternalServerError);
+      LStatus := LBody.GetValue<string>('status', '');
+      Service.AlterarStatus(LId, LStatus);
+      LData := IdJson(LId);
+      LData.AddPair('status', LStatus);
+      Res.Send<TJSONObject>(TResponseUtils.Success('Status atualizado com sucesso', LData))
+        .Status(THTTPStatus.OK);
+    except
+      on E: EAgendaValidacao do
+        EnviarValidacao(Res, E.Message);
+      on E: Exception do
+      begin
+        LCorrelationId := ObterCorrelationId(Req);
+        TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.AlterarStatus']), E);
+        Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
+          .Status(THTTPStatus.InternalServerError);
+      end;
     end;
+  finally
+    Service.Free;
   end;
-  Service.Free;
 end;
 
 class procedure TAgendaController.Excluir(Req: THorseRequest; Res: THorseResponse; Next: TProc);
@@ -443,28 +460,31 @@ var
 begin
   Service := TAgendaService.Create;
   try
-    LId := ParamId(Req);
-    if LId <= 0 then
-    begin
-      EnviarValidacao(Res, 'ID invalido');
-      Exit;
-    end;
+    try
+      LId := ParamId(Req);
+      if LId <= 0 then
+      begin
+        EnviarValidacao(Res, 'ID invalido');
+        Exit;
+      end;
 
-    Service.Cancelar(LId);
-    Res.Send<TJSONObject>(TResponseUtils.Success('Agendamento cancelado com sucesso', IdJson(LId)))
-      .Status(THTTPStatus.OK);
-  except
-    on E: EAgendaValidacao do
-      EnviarValidacao(Res, E.Message);
-    on E: Exception do
-    begin
-      LCorrelationId := ObterCorrelationId(Req);
-      TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.Cancelar']), E);
-      Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
-        .Status(THTTPStatus.InternalServerError);
+      Service.Cancelar(LId);
+      Res.Send<TJSONObject>(TResponseUtils.Success('Agendamento cancelado com sucesso', IdJson(LId)))
+        .Status(THTTPStatus.OK);
+    except
+      on E: EAgendaValidacao do
+        EnviarValidacao(Res, E.Message);
+      on E: Exception do
+      begin
+        LCorrelationId := ObterCorrelationId(Req);
+        TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.Cancelar']), E);
+        Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
+          .Status(THTTPStatus.InternalServerError);
+      end;
     end;
+  finally
+    Service.Free;
   end;
-  Service.Free;
 end;
 
 class procedure TAgendaController.FilaEspera(Req: THorseRequest; Res: THorseResponse; Next: TProc);
@@ -474,56 +494,67 @@ var
 begin
   Service := TAgendaService.Create;
   try
-    Res.Send<TJSONObject>(
-      TResponseUtils.Success('Fila de espera listada com sucesso', Service.ListarFilaEspera)
-    ).Status(THTTPStatus.OK);
-  except
-    on E: Exception do
-    begin
-      LCorrelationId := ObterCorrelationId(Req);
-      TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.FilaEspera']), E);
-      Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
-        .Status(THTTPStatus.InternalServerError);
+    try
+      Res.Send<TJSONObject>(
+        TResponseUtils.Success('Fila de espera listada com sucesso', Service.ListarFilaEspera)
+      ).Status(THTTPStatus.OK);
+    except
+      on E: Exception do
+      begin
+        LCorrelationId := ObterCorrelationId(Req);
+        TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.FilaEspera']), E);
+        Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
+          .Status(THTTPStatus.InternalServerError);
+      end;
     end;
+  finally
+    Service.Free;
   end;
-  Service.Free;
 end;
 
 class procedure TAgendaController.LancarPagamento(Req: THorseRequest; Res: THorseResponse; Next: TProc);
 var
   Service: TAgendaService;
-  LBody: TJSONObject;
+  LBody, LTempBody: TJSONObject;
   LId: Integer;
   LCorrelationId: string;
 begin
+  LTempBody := nil;
   Service := TAgendaService.Create;
   try
-    LId := ParamId(Req);
-    if LId <= 0 then
-    begin
-      EnviarValidacao(Res, 'ID invalido');
-      Exit;
-    end;
+    try
+      LId := ParamId(Req);
+      if LId <= 0 then
+      begin
+        EnviarValidacao(Res, 'ID invalido');
+        Exit;
+      end;
 
-    LBody := Req.Body<TJSONObject>;
-    if not Assigned(LBody) then
-      LBody := TJSONObject.Create;
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
+      if not Assigned(LBody) then
+      begin
+        LTempBody := TJSONObject.Create;
+        LBody := LTempBody;
+      end;
 
-    Res.Send<TJSONObject>(
-      TResponseUtils.Success('Lancamento financeiro criado com sucesso', Service.LancarPagamento(LId, LBody))
-    ).Status(THTTPStatus.Created);
-  except
-    on E: EAgendaValidacao do
-      EnviarValidacao(Res, E.Message);
-    on E: Exception do
-    begin
-      LCorrelationId := ObterCorrelationId(Req);
-      TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.LancarPagamento']), E);
-      Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
-        .Status(THTTPStatus.InternalServerError);
+      Res.Send<TJSONObject>(
+        TResponseUtils.Success('Lancamento financeiro criado com sucesso', Service.LancarPagamento(LId, LBody))
+      ).Status(THTTPStatus.Created);
+    except
+      on E: EAgendaValidacao do
+        EnviarValidacao(Res, E.Message);
+      on E: Exception do
+      begin
+        LCorrelationId := ObterCorrelationId(Req);
+        TLogger.Error(Format('[%s] %s', [LCorrelationId, 'AgendaController.LancarPagamento']), E);
+        Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
+          .Status(THTTPStatus.InternalServerError);
+      end;
     end;
+  finally
+    LTempBody.Free;
+    Service.Free;
   end;
-  Service.Free;
 end;
 
 initialization

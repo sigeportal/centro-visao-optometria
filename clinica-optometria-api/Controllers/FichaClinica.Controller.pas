@@ -111,7 +111,7 @@ begin
   Service := TFichaClinicaService.Create;
   try
     try
-      LBody := Req.Body<TJSONObject>;
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
       if not Assigned(LBody) then
       begin
         Res.Send<TJSONObject>(TResponseUtils.Error('Payload invalido', 422))
@@ -157,7 +157,7 @@ begin
   try
     try
       LId := StrToIntDef(Req.Params.Items['id'], 0);
-      LBody := Req.Body<TJSONObject>;
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
       if (LId <= 0) or (not Assigned(LBody)) then
       begin
         Res.Send<TJSONObject>(TResponseUtils.Error('Dados invalidos', 422))
@@ -206,7 +206,7 @@ begin
   try
     try
       LId := StrToIntDef(Req.Params.Items['id'], 0);
-      LBody := Req.Body<TJSONObject>;
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
       if (LId <= 0) or (not Assigned(LBody)) then
       begin
         Res.Send<TJSONObject>(TResponseUtils.Error('Dados invalidos', 422))
@@ -267,7 +267,7 @@ begin
   try
     try
       LArraySecoes := nil;
-      LBody := Req.Body<TJSONObject>;
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
       if Assigned(LBody) then
       begin
         LSecoesValue := LBody.GetValue('secoes');
@@ -277,7 +277,7 @@ begin
 
       if not Assigned(LArraySecoes) then
       begin
-        LArraySecoes := Req.Body<TJSONArray>;
+        LArraySecoes := TResponseUtils.BodyAsJSONArray(Req);
       end;
 
       if (not Assigned(LArraySecoes)) or (LArraySecoes.Count = 0) then

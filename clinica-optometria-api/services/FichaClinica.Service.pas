@@ -108,8 +108,6 @@ function TFichaClinicaService.ListarSecoes: TJSONArray;
 var
   LQuery: iQuery;
 begin
-  GarantirSecoesIniciais;
-
   LQuery := TDatabase.Query;
   LQuery.Clear;
   LQuery.Add('SELECT FSC_ID AS ID, FSC_CHAVE AS CHAVE, FSC_NOME AS NOME, ');
@@ -228,8 +226,6 @@ var
 begin
   if (not Assigned(ASecoes)) or (ASecoes.Count = 0) then
     raise Exception.Create('Informe as secoes para atualizar a configuracao');
-
-  GarantirSecoesIniciais;
 
   LSecao := TModelFichaSecao.Create(TDatabase.Connection);
   try

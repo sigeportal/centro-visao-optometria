@@ -40,12 +40,15 @@ type
     class procedure ImpressaoDocumento(Req: THorseRequest; Res: THorseResponse; Next: TProc);
     class procedure ListarAnexos(Req: THorseRequest; Res: THorseResponse; Next: TProc);
     class procedure CriarAnexo(Req: THorseRequest; Res: THorseResponse; Next: TProc);
+    class procedure ObterArquivoDocumento(Req: THorseRequest; Res: THorseResponse; Next: TProc);
   end;
 
 implementation
 
 uses
   System.SysUtils,
+  System.StrUtils,
+  System.IOUtils,
   System.JSON,
   System.DateUtils,
   Horse.Commons,
@@ -56,9 +59,12 @@ uses
   Atendimento.Service,
   FichaClinicaDados.Service,
   Auditoria.Service,
+  Storage.Service,
   Correlation.Middleware,
   Response.Utils,
-  Logger.Utils;
+  Logger.Utils,
+  UnitConstants,
+  UnitFunctions;
 
 function ParamId(Req: THorseRequest; const AName: string = 'id'): Integer;
 begin
@@ -75,7 +81,7 @@ begin
   LValue := Trim(ADados.GetValue<string>(AName, ''));
   if LValue = '' then
     Exit;
-  if (not TryISO8601ToDate(LValue, Result)) and (not TryStrToDate(LValue, Result)) then
+  if (not TryParseClinicDateTime(LValue, Result)) and (not TryStrToDate(LValue, Result)) then
     raise EConsultaValidacao.Create('Data invalida: ' + AName);
 end;
 
@@ -121,6 +127,7 @@ begin
   THorse.Group.Prefix('/v1/consultas').Get('/:id/documentos', AutorizarRota(PERM_CLINICO_CONSULTAR, ListarDocumentos));
   THorse.Group.Prefix('/v1/consultas').Post('/:id/documentos', AutorizarRota(PERM_CLINICO_ALTERAR, CriarDocumento));
   THorse.Group.Prefix('/v1/documentos').Get('/:id', AutorizarRota(PERM_CLINICO_CONSULTAR, ObterDocumento));
+  THorse.Group.Prefix('/v1/documentos').Get('/:id/arquivo', AutorizarRota(PERM_CLINICO_CONSULTAR, ObterArquivoDocumento));
   THorse.Group.Prefix('/v1/documentos').Put('/:id', AutorizarRota(PERM_CLINICO_ALTERAR, AtualizarDocumento));
   THorse.Group.Prefix('/v1/documentos').Post('/:id/emitir', AutorizarRota(PERM_CLINICO_ALTERAR, EmitirDocumento));
   THorse.Group.Prefix('/v1/documentos').Get('/:id/impressao', AutorizarRota(PERM_CLINICO_CONSULTAR, ImpressaoDocumento));
@@ -203,7 +210,7 @@ begin
   Service := TFichaClinicaDadosService.Create;
   try
     try
-      LBody := Req.Body<TJSONObject>;
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
       if not Assigned(LBody) then
         raise EFichaClinicaDadosValidacao.Create('Payload invalido');
 
@@ -342,7 +349,7 @@ begin
   Service := TConsultaService.Create;
   try
     try
-      LBody := Req.Body<TJSONObject>;
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
       if not Assigned(LBody) then
         raise EConsultaValidacao.Create('Payload invalido');
 
@@ -376,7 +383,7 @@ begin
         if LData > 0 then
           LDataStr := FormatDateTime('yyyy-mm-dd hh:nn:ss', LData)
         else
-          LDataStr := FormatDateTime('yyyy-mm-dd hh:nn:ss', Now);
+          LDataStr := FormatDateTime('yyyy-mm-dd hh:nn:ss', TConstants.AgoraClinica);
 
         if LProfissional = '' then
           LProfissional := 'Profissional';
@@ -418,7 +425,7 @@ begin
   try
     try
       LId := ParamId(Req);
-      LBody := Req.Body<TJSONObject>;
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
       if (LId <= 0) or (not Assigned(LBody)) then
         raise EConsultaValidacao.Create('Dados invalidos');
 
@@ -463,7 +470,7 @@ begin
       if LId <= 0 then
         raise EAtendimentoValidacao.Create('ID invalido');
       LUsuarioId := UsuarioIdAutenticado(Req);
-      LBody := Req.Body<TJSONObject>;
+      LBody := TResponseUtils.BodyAsJSONObject(Req);
       Service.Finalizar(LId, LUsuarioId, LBody);
       LData := TJSONObject.Create;
       LData.AddPair('consulta_id', TJSONNumber.Create(LId));
@@ -545,7 +552,7 @@ begin
   Service := TConsultaService.Create;
   try
     try
-      LId := Service.CriarAnamnese(ParamId(Req), Req.Body<TJSONObject>);
+      LId := Service.CriarAnamnese(ParamId(Req), TResponseUtils.BodyAsJSONObject(Req));
       TAuditoriaService.Registrar(Req, 'UPDATE', 'ANAMNESE', LId, 'Gravacao de anamnese');
       SendId(Res, 'Anamnese criada com sucesso', 'id', LId, THTTPStatus.Created);
     except
@@ -575,7 +582,7 @@ begin
   try
     try
       LId := ParamId(Req);
-      Service.AtualizarAnamnese(LId, Req.Body<TJSONObject>);
+      Service.AtualizarAnamnese(LId, TResponseUtils.BodyAsJSONObject(Req));
       TAuditoriaService.Registrar(Req, 'UPDATE', 'ANAMNESE', LId, 'Gravacao de anamnese');
       SendId(Res, 'Anamnese atualizada com sucesso', 'id', LId, THTTPStatus.OK);
     except
@@ -684,7 +691,7 @@ begin
   try
     try
       LId := ParamId(Req);
-      Service.SalvarAnamnese(LId, Req.Body<TJSONObject>);
+      Service.SalvarAnamnese(LId, TResponseUtils.BodyAsJSONObject(Req));
       TAuditoriaService.Registrar(Req, 'UPDATE', 'ANAMNESE', LId, 'Gravacao de anamnese');
       SendId(Res, 'Anamnese salva com sucesso', 'consulta_id', LId, THTTPStatus.OK);
     except
@@ -761,7 +768,7 @@ begin
   Service := TConsultaService.Create;
   try
     try
-      LId := Service.CriarPrescricao(ParamId(Req), Req.Body<TJSONObject>);
+      LId := Service.CriarPrescricao(ParamId(Req), TResponseUtils.BodyAsJSONObject(Req));
       TAuditoriaService.Registrar(Req, 'UPDATE', 'PRESCRICAO', LId, 'Gravacao de prescricao');
       SendId(Res, 'Prescricao criada com sucesso', 'id', LId, THTTPStatus.Created);
     except
@@ -790,14 +797,22 @@ begin
   Service := TConsultaService.Create;
   try
     try
-      LConsultaId := 0;
-      LPrescricaoId := StrToIntDef(Req.Params.Items['prescricao_id'], 0);
-      if LPrescricaoId > 0 then
-        LConsultaId := ParamId(Req)
+      if Req.Params.ContainsKey('prescricao_id') then
+      begin
+        LConsultaId := ParamId(Req);
+        LPrescricaoId := StrToIntDef(Req.Params.Items['prescricao_id'], 0);
+        if (LConsultaId <= 0) or (LPrescricaoId <= 0) then
+          raise EConsultaValidacao.Create('Identificador de prescricao invalido');
+      end
       else
+      begin
+        LConsultaId := 0;
         LPrescricaoId := ParamId(Req);
+        if LPrescricaoId <= 0 then
+          raise EConsultaValidacao.Create('Identificador de prescricao invalido');
+      end;
 
-      Service.AtualizarPrescricao(LPrescricaoId, Req.Body<TJSONObject>, LConsultaId);
+      Service.AtualizarPrescricao(LPrescricaoId, TResponseUtils.BodyAsJSONObject(Req), LConsultaId);
       TAuditoriaService.Registrar(Req, 'UPDATE', 'PRESCRICAO', LPrescricaoId, 'Gravacao de prescricao');
       SendId(Res, 'Prescricao atualizada com sucesso', 'id', LPrescricaoId, THTTPStatus.OK);
     except
@@ -826,12 +841,20 @@ begin
   Service := TConsultaService.Create;
   try
     try
-      LConsultaId := 0;
-      LPrescricaoId := StrToIntDef(Req.Params.Items['prescricao_id'], 0);
-      if LPrescricaoId > 0 then
-        LConsultaId := ParamId(Req)
+      if Req.Params.ContainsKey('prescricao_id') then
+      begin
+        LConsultaId := ParamId(Req);
+        LPrescricaoId := StrToIntDef(Req.Params.Items['prescricao_id'], 0);
+        if (LConsultaId <= 0) or (LPrescricaoId <= 0) then
+          raise EConsultaValidacao.Create('Identificador de prescricao invalido');
+      end
       else
+      begin
+        LConsultaId := 0;
         LPrescricaoId := ParamId(Req);
+        if LPrescricaoId <= 0 then
+          raise EConsultaValidacao.Create('Identificador de prescricao invalido');
+      end;
 
       Service.ExcluirPrescricao(LPrescricaoId, LConsultaId);
       TAuditoriaService.Registrar(Req, 'DELETE', 'PRESCRICAO', LPrescricaoId, 'Exclusao de prescricao');
@@ -911,7 +934,7 @@ begin
   Service := TConsultaService.Create;
   try
     try
-      LId := Service.CriarDocumento(ParamId(Req), UsuarioIdAutenticado(Req), Req.Body<TJSONObject>);
+      LId := Service.CriarDocumento(ParamId(Req), UsuarioIdAutenticado(Req), TResponseUtils.BodyAsJSONObject(Req));
       SendId(Res, 'Documento criado com sucesso', 'id', LId, THTTPStatus.Created);
     except
       on E: EConsultaNaoEncontrada do
@@ -965,7 +988,7 @@ begin
   try
     try
       LId := ParamId(Req);
-      Service.AtualizarDocumento(LId, UsuarioIdAutenticado(Req), Req.Body<TJSONObject>);
+      Service.AtualizarDocumento(LId, UsuarioIdAutenticado(Req), TResponseUtils.BodyAsJSONObject(Req));
       SendId(Res, 'Documento atualizado com sucesso', 'id', LId, THTTPStatus.OK);
     except
       on E: EConsultaNaoEncontrada do
@@ -1077,8 +1100,8 @@ begin
   try
     try
       LId := Service.CriarAnexo(ParamId(Req), UsuarioIdAutenticado(Req),
-        Req.Body<TJSONObject>);
-      SendId(Res, 'Link vinculado com sucesso', 'id', LId, THTTPStatus.Created);
+        TResponseUtils.BodyAsJSONObject(Req));
+      SendId(Res, 'Anexo vinculado com sucesso', 'id', LId, THTTPStatus.Created);
     except
       on E: EConsultaNaoEncontrada do
         Res.Send<TJSONObject>(TResponseUtils.NotFound(E.Message)).Status(THTTPStatus.NotFound);
@@ -1089,6 +1112,92 @@ begin
         LCorrelationId := ObterCorrelationId(Req);
         TLogger.Error(Format('[%s] %s', [LCorrelationId, 'ConsultaController.CriarAnexo']), E);
         Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId)).Status(THTTPStatus.InternalServerError);
+      end;
+    end;
+  finally
+    Service.Free;
+  end;
+end;
+
+class procedure TConsultaController.ObterArquivoDocumento(Req: THorseRequest;
+  Res: THorseResponse; Next: TProc);
+var
+  Service: TConsultaService;
+  LDocId: Integer;
+  LConsultaId: Integer;
+  LNomeArquivo, LCaminhoArquivo, LMimeType: string;
+  LCaminhoCompleto: string;
+  LDownload: Boolean;
+  LCorrelationId: string;
+begin
+  Service := TConsultaService.Create;
+  try
+    try
+      LDocId := ParamId(Req);
+      if LDocId <= 0 then
+        raise EConsultaValidacao.Create('Identificador de documento invalido');
+
+      if not Service.ObterDadosArquivoDocumento(LDocId, LConsultaId, LNomeArquivo, LCaminhoArquivo, LMimeType) then
+        raise EConsultaNaoEncontrada.Create('Documento nao encontrado');
+
+      if StartsText('http://', LCaminhoArquivo) or StartsText('https://', LCaminhoArquivo) then
+      begin
+        Res.Send<TJSONObject>(TResponseUtils.Error('Documento e um link externo e nao possui arquivo armazenado no servidor', 422))
+          .Status(THTTPStatus.UnprocessableEntity);
+        Exit;
+      end;
+
+      // Anexo com arquivo em disco
+      try
+        LCaminhoCompleto := TStorageService.ObterCaminhoCompleto(LCaminhoArquivo);
+      except
+        on E: Exception do
+        begin
+          Res.Send<TJSONObject>(TResponseUtils.NotFound('Caminho de arquivo inacessivel'))
+            .Status(THTTPStatus.NotFound);
+          Exit;
+        end;
+      end;
+
+      if not TFile.Exists(LCaminhoCompleto) then
+      begin
+        Res.Send<TJSONObject>(TResponseUtils.NotFound('Arquivo fisico nao encontrado no servidor'))
+          .Status(THTTPStatus.NotFound);
+        Exit;
+      end;
+
+      if LMimeType = '' then
+        LMimeType := TStorageService.MimeTypeDoArquivo(LCaminhoCompleto);
+      if LNomeArquivo = '' then
+        LNomeArquivo := ExtractFileName(LCaminhoCompleto);
+
+      LDownload := Req.Query.Items['download'] = '1';
+      if LDownload then
+      begin
+        Res.Download(LCaminhoCompleto, LMimeType);
+        if LNomeArquivo <> '' then
+          Res.RawWebResponse.SetCustomHeader('Content-Disposition',
+            Format('attachment; filename="%s"', [ExtractFileName(LNomeArquivo)]));
+      end
+      else
+        Res.SendFile(LCaminhoCompleto, LMimeType);
+
+      // Registra auditoria para downloads e acessos
+      TAuditoriaService.Registrar(Req, 'DOWNLOAD', 'CONSULTA', LConsultaId,
+        'Download/Visualizacao de documento anexo: ' + LNomeArquivo);
+    except
+      on E: EConsultaNaoEncontrada do
+        Res.Send<TJSONObject>(TResponseUtils.NotFound(E.Message))
+          .Status(THTTPStatus.NotFound);
+      on E: EConsultaValidacao do
+        Res.Send<TJSONObject>(TResponseUtils.Error(E.Message, 422))
+          .Status(THTTPStatus.UnprocessableEntity);
+      on E: Exception do
+      begin
+        LCorrelationId := ObterCorrelationId(Req);
+        TLogger.Error(Format('[%s] %s', [LCorrelationId, 'ConsultaController.ObterArquivoDocumento']), E);
+        Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
+          .Status(THTTPStatus.InternalServerError);
       end;
     end;
   finally
@@ -1173,6 +1282,15 @@ initialization
     .Path('documentos/{id}/impressao')
       .Tag('Consultas')
       .GET('Impressao de documento', 'Retorna o documento emitido para impressao HTML').AddResponse(200, 'Dados de impressao').&End.&End
+    .&End
+    .Path('documentos/{id}/arquivo')
+      .Tag('Documentos')
+      .GET('Obter arquivo ou link do documento', 'Retorna o arquivo binario do documento ou redireciona para link externo')
+        .AddParamPath('id', 'Identificador numerico do documento').Required(True).&End
+        .AddParamQuery('download', 'Defina como 1 para forcar download do anexo').&End
+        .AddResponse(200, 'Arquivo servido com sucesso').&End
+        .AddResponse(404, 'Arquivo nao encontrado').&End
+      .&End
     .&End
     .Path('consultas/{id}/anexos')
       .Tag('Anexos')

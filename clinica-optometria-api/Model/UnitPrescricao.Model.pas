@@ -4,11 +4,12 @@ interface
 
 uses
   UnitPortalORM.Model,
+  UnitTabelaBase.Model,
   System.SysUtils;
 
 type
   [TNomeTabela('PRESCRICOES', 'REC_ID')]
-  TModelPrescricao = class(TTabela)
+  TModelPrescricao = class(TTabelaBase)
   private
     FId: Integer;
     FConsultaId: Integer;

@@ -23,6 +23,7 @@ uses
   Autorizacao.Controller in 'Controllers\Autorizacao.Controller.pas',
   Funcionario.Controller in 'Controllers\Funcionario.Controller.pas',
   Catalogo.Controller in 'Controllers\Catalogo.Controller.pas',
+  ConfiguracaoClinica.Controller in 'Controllers\ConfiguracaoClinica.Controller.pas',
   Agenda.Controller in 'Controllers\Agenda.Controller.pas',
   Consulta.Controller in 'Controllers\Consulta.Controller.pas',
   FichaClinica.Controller in 'Controllers\FichaClinica.Controller.pas',
@@ -30,6 +31,7 @@ uses
   Paciente.Controller in 'Controllers\Paciente.Controller.pas',
   Agenda.Service in 'services\Agenda.Service.pas',
   Atendimento.Service in 'services\Atendimento.Service.pas',
+  ConfiguracaoClinica.Service in 'services\ConfiguracaoClinica.Service.pas',
   Consulta.Service in 'services\Consulta.Service.pas',
   FichaClinica.Service in 'services\FichaClinica.Service.pas',
   FichaClinicaDados.Service in 'services\FichaClinicaDados.Service.pas',
@@ -39,10 +41,13 @@ uses
   Funcionario.Service in 'services\Funcionario.Service.pas',
   Parceria.Service in 'services\Parceria.Service.pas',
   Procedimento.Service in 'services\Procedimento.Service.pas',
+  Storage.Service in 'services\Storage.Service.pas',
   Models.Clinica in 'Model\Models.Clinica.pas',
+  UnitTabelaBase.Model in 'Model\UnitTabelaBase.Model.pas',
   UnitAgendamento.Model in 'Model\UnitAgendamento.Model.pas',
   UnitAnamnese.Model in 'Model\UnitAnamnese.Model.pas',
   UnitConsulta.Model in 'Model\UnitConsulta.Model.pas',
+  UnitConfiguracaoClinica.Model in 'Model\UnitConfiguracaoClinica.Model.pas',
   UnitDocumentoConsulta.Model in 'Model\UnitDocumentoConsulta.Model.pas',
   UnitFichaSecao.Model in 'Model\UnitFichaSecao.Model.pas',
   UnitFichaClinicaDados.Model in 'Model\UnitFichaClinicaDados.Model.pas',
@@ -65,10 +70,7 @@ uses
   Security.Password in 'security\Security.Password.pas',
   Auth.Controller in 'Controllers\Auth.Controller.pas',
   Logger.Utils in 'utils\Logger.Utils.pas',
-  Response.Utils in 'utils\Response.Utils.pas',
-  ConfiguracaoClinica.Service in 'services\ConfiguracaoClinica.Service.pas',
-  UnitConfiguracaoClinica.Model in 'Model\UnitConfiguracaoClinica.Model.pas',
-  ConfiguracaoClinica.Controller in 'Controllers\ConfiguracaoClinica.Controller.pas';
+  Response.Utils in 'utils\Response.Utils.pas';
 
 var
   LLogConfig: THorseLoggerConsoleConfig;
@@ -93,33 +95,35 @@ begin
   end;
 
   LLogConfig := THorseLoggerConsoleConfig.New
-    .SetLogFormat('${request_clientip} [${time}] ${request_method} ${request_path} -> ${response_status}');
-  try
-    THorseLoggerManager.RegisterProvider(THorseLoggerProviderConsole.New);
+    .SetLogFormat('${request_clientip} [${time}] ${request_method} ${request_path_info} -> ${response_status}');
+  THorseLoggerManager.RegisterProvider(THorseLoggerProviderConsole.New(LLogConfig));
 
-//    HorseCORS
-//      .AllowedOrigin(TConstants.CORSAllowedOrigins)
-//      .AllowedHeaders('Content-Type, Authorization, X-Requested-With, Accept, Origin')
-//      .AllowedMethods('GET, POST, PUT, DELETE, PATCH, OPTIONS')
-//      .AllowedCredentials(True);
+  HorseCORS
+    .AllowedOrigin(TConstants.CORSAllowedOrigins)
+    .AllowedHeaders('Content-Type, Authorization, X-Requested-With, Accept, Origin')
+    .AllowedMethods('GET, POST, PUT, DELETE, PATCH, OPTIONS')
+    .ExposedHeaders('Content-Disposition, X-Correlation-Id')
+    .AllowedCredentials(False);
 
-    THorse.Use(MiddlewareCorrelation);
-    THorse.Use(CORS);
-    THorse.Use(MiddlewareSecurityHeaders);
-    THorse.Use(Jhonson);
-    THorse.Use(THorseLoggerManager.HorseCallback);
-    THorse.Use(HandleException(
-      procedure(const E: Exception; const Req: THorseRequest; const Res: THorseResponse; var ASendException: Boolean)
-      var
-        LCorrelationId: string;
-      begin
-        ASendException := False;
-        LCorrelationId := ObterCorrelationId(Req);
-        TLogger.Error(Format('[%s] Excecao nao tratada na rota %s', [LCorrelationId, Req.RawWebRequest.PathInfo]), E);
-        Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
-          .Status(THTTPStatus.InternalServerError);
-      end
-    ));
+  THorse.Use(MiddlewareCorrelation);
+  THorse.Use(MiddlewareSecurityHeaders);
+  THorse.Use(CORS);
+  THorse.Use(Jhonson);
+  THorse.Use(THorseLoggerManager.HorseCallback);
+  THorse.Use(HandleException(
+    procedure(const E: Exception; const Req: THorseRequest; const Res: THorseResponse; var ASendException: Boolean)
+    var
+      LCorrelationId: string;
+    begin
+      ASendException := False;
+      LCorrelationId := ObterCorrelationId(Req);
+      TLogger.Error(Format('[%s] Excecao nao tratada na rota %s', [LCorrelationId, Req.RawWebRequest.PathInfo]), E);
+      Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
+        .Status(THTTPStatus.InternalServerError);
+    end
+  ));
+  if TConstants.EnableSwagger then
+  begin
     THorse.Use(HorseSwagger);
 
     Swagger
@@ -138,22 +142,20 @@ begin
       .AddBearerSecurity
       .AddCallBack(MiddlewareAuth)
       .&End;
-
-    TAppRoutes.Routes;
-
-    THorse.Port := ObterPorta;
-    THorse.Listen(
-      procedure
-      begin
-        Writeln('=================================================');
-        Writeln(' Centro Visao Optometria API - porta ', THorse.Port.ToString);
-        Writeln(' Swagger: http://localhost:', THorse.Port.ToString, '/swagger/doc/html');
-        Writeln(' Banco de Dados: ' + TConstants.BancoDados);
-        Writeln('=================================================');
-        Readln;
-      end
-    );
-  finally
-    LLogConfig.Free;
   end;
+
+  TAppRoutes.Routes;
+
+  THorse.Port := ObterPorta;
+  THorse.Listen(
+    procedure
+    begin
+      Writeln('=================================================');
+      Writeln(' Centro Visao Optometria API - porta ', THorse.Port.ToString);
+      if TConstants.EnableSwagger then
+        Writeln(' Swagger: http://localhost:', THorse.Port.ToString, '/swagger/doc/html');
+      Writeln(' Banco de Dados: ' + TConstants.BancoDados);
+      Writeln('=================================================');
+    end
+  );
 end.

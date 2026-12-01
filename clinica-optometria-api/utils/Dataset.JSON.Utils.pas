@@ -3,40 +3,60 @@ unit Dataset.JSON.Utils;
 interface
 
 uses
-	System.SysUtils,
+  System.SysUtils,
   System.JSON,
   Data.DB;
 
 type
   TDatasetJsonUtils = class
   public
+    class function FieldToJSONValue(AField: TField): TJSONValue;
     class function QueryToJSONArray(ADataSet: TDataSet): TJSONArray;
   end;
 
 implementation
 
+class function TDatasetJsonUtils.FieldToJSONValue(AField: TField): TJSONValue;
+begin
+  if (not Assigned(AField)) or AField.IsNull then
+    Exit(TJSONNull.Create);
+
+  case AField.DataType of
+    ftDate:
+      Result := TJSONString.Create(FormatDateTime('yyyy-mm-dd', AField.AsDateTime));
+    ftDateTime, ftTimeStamp, ftTimeStampOffset:
+      Result := TJSONString.Create(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', AField.AsDateTime));
+    ftTime:
+      Result := TJSONString.Create(FormatDateTime('hh:nn:ss', AField.AsDateTime));
+  else
+    Result := TJSONString.Create(AField.AsString);
+  end;
+end;
+
 class function TDatasetJsonUtils.QueryToJSONArray(ADataSet: TDataSet): TJSONArray;
 var
   LItem: TJSONObject;
   I: Integer;
-  LField: TField;
 begin
   Result := TJSONArray.Create;
-
-  ADataSet.First;
-  while not ADataSet.Eof do
-  begin
-    LItem := TJSONObject.Create;
-    for I := 0 to ADataSet.Fields.Count - 1 do
+  try
+    ADataSet.First;
+    while not ADataSet.Eof do
     begin
-      LField := ADataSet.Fields[I];
-      if LField.IsNull then
-        LItem.AddPair(LowerCase(LField.FieldName), TJSONNull.Create)
-      else
-        LItem.AddPair(LowerCase(LField.FieldName), LField.AsString);
+      LItem := TJSONObject.Create;
+      try
+        for I := 0 to ADataSet.Fields.Count - 1 do
+          LItem.AddPair(LowerCase(ADataSet.Fields[I].FieldName), FieldToJSONValue(ADataSet.Fields[I]));
+        Result.Add(LItem);
+      except
+        LItem.Free;
+        raise;
+      end;
+      ADataSet.Next;
     end;
-    Result.Add(LItem);
-    ADataSet.Next;
+  except
+    Result.Free;
+    raise;
   end;
 end;
 

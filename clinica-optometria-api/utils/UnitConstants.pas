@@ -17,12 +17,24 @@ type
 
   TConstants = class
   public
+    class function DBHost: string;
+    class function DBPort: Integer;
+    class function DBName: string;
+    class function DBUser: string;
+    class function DBPass: string;
+    class function FBVendorLib: string;
     class function BancoDados: string;
     class function JWTSecret: string;
     class function JWTExpirationMinutes: Integer;
     class function JWTIssuer: string;
     class function JWTAudience: string;
     class function CORSAllowedOrigins: string;
+    class function EnableSwagger: Boolean;
+    class function StoragePath: string;
+    class function TimezoneOffsetHours: Integer;
+    class function AgoraClinica: TDateTime;
+    class function HojeClinica: TDate;
+    class function AgoraUTCUnix: Int64;
     class procedure ValidarConfiguracaoObrigatoria;
     class procedure CarregarArquivoEnv(const ACaminho: string = '');
   end;
@@ -41,9 +53,15 @@ implementation
 
 uses
   System.StrUtils,
-  System.Classes
-  {$IFDEF WIN32}
+  System.Classes,
+  System.DateUtils,
+  System.IOUtils,
+  System.Hash
+  {$IFDEF MSWINDOWS}
   ,Winapi.Windows
+  {$ENDIF}
+  {$IFDEF POSIX}
+  ,Posix.Stdlib
   {$ENDIF}
   ;
 
@@ -58,12 +76,12 @@ begin
     LArquivo := ACaminho
   else if FileExists('.env') then
     LArquivo := '.env'
-  else if FileExists(ExtractFilePath(ParamStr(0)) + '.env') then
-    LArquivo := ExtractFilePath(ParamStr(0)) + '.env'
-  else if FileExists(ExtractFilePath(ParamStr(0)) + '..\.env') then
-    LArquivo := ExtractFilePath(ParamStr(0)) + '..\.env'
-  else if FileExists('clinica-optometria-api\.env') then
-    LArquivo := 'clinica-optometria-api\.env';
+  else if FileExists(TPath.Combine(ExtractFilePath(ParamStr(0)), '.env')) then
+    LArquivo := TPath.Combine(ExtractFilePath(ParamStr(0)), '.env')
+  else if FileExists(TPath.Combine(TPath.Combine(ExtractFilePath(ParamStr(0)), '..'), '.env')) then
+    LArquivo := TPath.Combine(TPath.Combine(ExtractFilePath(ParamStr(0)), '..'), '.env')
+  else if FileExists(TPath.Combine('clinica-optometria-api', '.env')) then
+    LArquivo := TPath.Combine('clinica-optometria-api', '.env');
 
   if (not LArquivo.IsEmpty) and FileExists(LArquivo) then
   begin
@@ -80,8 +98,11 @@ begin
         begin
           LChave := Trim(Copy(LLinha, 1, LPos - 1));
           LValor := Trim(Copy(LLinha, LPos + 1, MaxInt));
-          {$IFDEF WIN32}
-  				SetEnvironmentVariable(PChar(LChave), PChar(LValor));
+          {$IFDEF MSWINDOWS}
+          SetEnvironmentVariable(PChar(LChave), PChar(LValor));
+          {$ENDIF}
+          {$IFDEF POSIX}
+          setenv(MarshaledAString(UTF8Encode(LChave)), MarshaledAString(UTF8Encode(LValor)), 1);
           {$ENDIF}
         end;
       end;
@@ -91,9 +112,58 @@ begin
   end;
 end;
 
+class function TConstants.DBHost: string;
+begin
+  Result := Trim(GetEnvironmentVariable('DB_HOST'));
+end;
+
+class function TConstants.DBPort: Integer;
+begin
+  Result := StrToIntDef(Trim(GetEnvironmentVariable('DB_PORT')), 3050);
+  if Result <= 0 then
+    Result := 3050;
+end;
+
+class function TConstants.DBName: string;
+begin
+  Result := Trim(GetEnvironmentVariable('DB_NAME'));
+  if Result.IsEmpty then
+    Result := Trim(GetEnvironmentVariable('CAMINHO_BD'));
+end;
+
+class function TConstants.DBUser: string;
+begin
+  Result := Trim(GetEnvironmentVariable('DB_USER'));
+  if Result.IsEmpty then
+    Result := 'SYSDBA';
+end;
+
+class function TConstants.DBPass: string;
+begin
+  Result := GetEnvironmentVariable('DB_PASS');
+  if Result.IsEmpty then
+    Result := 'masterkey';
+end;
+
+class function TConstants.FBVendorLib: string;
+begin
+  Result := Trim(GetEnvironmentVariable('FB_VENDOR_LIB'));
+end;
+
 class function TConstants.BancoDados: string;
 begin
-  Result := GetEnvironmentVariable('CAMINHO_BD');
+  Result := DBName;
+end;
+
+class function TConstants.StoragePath: string;
+var
+  LEnv: string;
+begin
+  LEnv := Trim(GetEnvironmentVariable('STORAGE_PATH'));
+  if not LEnv.IsEmpty then
+    Result := LEnv
+  else
+    Result := TPath.Combine(TPath.Combine(TPath.Combine(ExtractFilePath(ParamStr(0)), '..'), 'DADOS'), 'uploads');
 end;
 
 class function TConstants.JWTSecret: string;
@@ -144,9 +214,49 @@ begin
     Result := LEnv;
 end;
 
-class procedure TConstants.ValidarConfiguracaoObrigatoria;
+class function TConstants.EnableSwagger: Boolean;
 var
-  LSecret: string;
+  LEnv: string;
+begin
+  LEnv := Trim(GetEnvironmentVariable('ENABLE_SWAGGER'));
+  Result := SameText(LEnv, 'true') or (LEnv = '1');
+end;
+
+class function TConstants.TimezoneOffsetHours: Integer;
+var
+  LEnv: string;
+begin
+  LEnv := Trim(GetEnvironmentVariable('APP_TIMEZONE_OFFSET'));
+  if LEnv.IsEmpty then
+    Result := TIMEZONE_OFFSET
+  else
+  begin
+    Result := StrToIntDef(LEnv, TIMEZONE_OFFSET);
+    if (Result < -12) or (Result > 14) then
+      Result := TIMEZONE_OFFSET;
+  end;
+end;
+
+class function TConstants.AgoraClinica: TDateTime;
+begin
+  Result := IncHour(TTimeZone.Local.ToUniversalTime(Now), TimezoneOffsetHours);
+end;
+
+class function TConstants.HojeClinica: TDate;
+begin
+  Result := DateOf(AgoraClinica);
+end;
+
+class function TConstants.AgoraUTCUnix: Int64;
+begin
+  Result := DateTimeToUnix(TTimeZone.Local.ToUniversalTime(Now), True);
+end;
+
+class procedure TConstants.ValidarConfiguracaoObrigatoria;
+const
+  LEGACY_SECRET_SHA256 = '7efb49d4ed0bc2ce8c21d0937fcce8c4e74302f2ad5f8a31875da402fd3ffa3b';
+var
+  LSecret, LSecretUpper, LSecretHash: string;
 begin
   CarregarArquivoEnv;
   LSecret := JWTSecret;
@@ -156,8 +266,20 @@ begin
   if Length(LSecret) < 32 then
     raise EConfiguracaoInvalida.Create('A variavel de ambiente JWT_SECRET deve ter no minimo 32 caracteres.');
 
-  if (LSecret = 'Portal@3694_05557971000150140326') or (Pos('EXEMPLO', UpperCase(LSecret)) > 0) then
+  LSecretUpper := UpperCase(LSecret);
+  LSecretHash := THashSHA2.GetHashString(LSecret, THashSHA2.TSHA2Version.SHA256);
+  if SameText(LSecretHash, LEGACY_SECRET_SHA256) or
+     (Pos('EXEMPLO', LSecretUpper) > 0) or
+     (Pos('TROQUE', LSecretUpper) > 0) or
+     (Pos('CHANGE', LSecretUpper) > 0) or
+     (Pos('DEFAULT', LSecretUpper) > 0) then
     raise EConfiguracaoInvalida.Create('A variavel de ambiente JWT_SECRET utiliza um valor fraco ou de exemplo.');
+
+  if Trim(CORSAllowedOrigins) = '*' then
+    raise EConfiguracaoInvalida.Create('CORS_ALLOWED_ORIGINS nao pode ser curinga (*).');
+
+  if DBName.IsEmpty then
+    raise EConfiguracaoInvalida.Create('A variavel de ambiente DB_NAME ou CAMINHO_BD nao esta definida.');
 end;
 
 end.

@@ -4,11 +4,12 @@ interface
 
 uses
   UnitPortalORM.Model,
+  UnitTabelaBase.Model,
   System.SysUtils;
 
 type
   [TNomeTabela('FIN_LANCAMENTOS', 'FIN_ID')]
-  TModelFinanceiroLancamento = class(TTabela)
+  TModelFinanceiroLancamento = class(TTabelaBase)
   private
     FId: Integer;
     FAgendamentoId: Integer;

@@ -47,8 +47,8 @@ function parseDateOnly(value) {
 
   const first = Number(slashMatch[1]);
   const second = Number(slashMatch[2]);
-  const month = first > 12 ? second : first;
-  const day = first > 12 ? first : second;
+  const day = second > 12 ? second : first;
+  const month = second > 12 ? first : second;
   return new Date(Number(slashMatch[3]), month - 1, day);
 }
 

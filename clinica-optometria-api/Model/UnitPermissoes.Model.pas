@@ -3,11 +3,12 @@ unit UnitPermissoes.Model;
 interface
 
 uses
-  UnitPortalORM.Model;
+  UnitPortalORM.Model,
+  UnitTabelaBase.Model;
 
 type
   [TNomeTabela('PERMISSOES', 'PER_CODIGO')]
-  TPermissoes = class(TTabela)
+  TPermissoes = class(TTabelaBase)
   private
     FCodigo: Integer;
     FDescricao: string;

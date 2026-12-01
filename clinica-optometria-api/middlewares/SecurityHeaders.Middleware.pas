@@ -16,6 +16,8 @@ begin
   Res.RawWebResponse.SetCustomHeader('X-XSS-Protection', '1; mode=block');
   Res.RawWebResponse.SetCustomHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   Res.RawWebResponse.SetCustomHeader('Permissions-Policy', 'geolocation=(), camera=(), microphone=()');
+  Res.RawWebResponse.SetCustomHeader('Vary', 'Origin');
+  Res.RawWebResponse.SetCustomHeader('Cache-Control', 'no-store');
   Next;
 end;
 

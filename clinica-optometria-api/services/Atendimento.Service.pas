@@ -17,7 +17,7 @@ type
     procedure SalvarRetorno(AQuery: TFDQuery; AConsultaId, AUsuarioId: Integer;
       const AConsultaData: TDateTime; ADados: TJSONObject);
   public
-    constructor Create;
+    class procedure Inicializar;
     function Iniciar(AAgendamentoId: Integer; out AStatus: string): Integer;
     procedure Finalizar(AConsultaId, AUsuarioId: Integer; ADados: TJSONObject);
   end;
@@ -31,6 +31,7 @@ uses
   System.StrUtils,
   UnitConnection.Model.Interfaces,
   UnitDatabase,
+  UnitConstants,
   Models.Clinica;
 
 const
@@ -134,10 +135,16 @@ begin
     (ASituacao = RETORNO_RECUSADO_PELO_PACIENTE);
 end;
 
-constructor TAtendimentoService.Create;
+class procedure TAtendimentoService.Inicializar;
+var
+  LService: TAtendimentoService;
 begin
-  inherited Create;
-  GarantirTabelas;
+  LService := TAtendimentoService.Create;
+  try
+    LService.GarantirTabelas;
+  finally
+    LService.Free;
+  end;
 end;
 
 procedure TAtendimentoService.GarantirTabelas;
@@ -286,7 +293,7 @@ begin
         LQuery.ParamByName('PROFISSIONAL').AsString := LProfissional;
         LQuery.ParamByName('PROCEDIMENTO').AsString := LProcedimento;
         LQuery.ParamByName('STATUS').AsString := STATUS_EM_ATENDIMENTO;
-        LQuery.ParamByName('DATA').AsDateTime := Now;
+        LQuery.ParamByName('DATA').AsDateTime := TConstants.AgoraClinica;
         LQuery.ExecSQL;
 
         AStatus := STATUS_EM_ATENDIMENTO;
@@ -393,7 +400,7 @@ begin
   if Length(LNovaConsultaObservacao) > 2000 then
     raise EAtendimentoValidacao.Create('A observacao da nova consulta deve ter no maximo 2000 caracteres');
 
-  LAgora := Now;
+  LAgora := TConstants.AgoraClinica;
   LRetorno := TModelRetornoConsulta.Create(TFDConnection(AQuery.Connection));
   try
     LRetorno.BuscaPorCampo('RET_CONSULTA_ID', AConsultaId);
@@ -487,7 +494,7 @@ begin
           'CON_FINALIZADA_EM = COALESCE(CON_FINALIZADA_EM, :FINALIZADA_EM) ' +
           'WHERE CON_ID = :ID';
         LQuery.ParamByName('STATUS').AsString := STATUS_REALIZADA;
-        LQuery.ParamByName('FINALIZADA_EM').AsDateTime := Now;
+        LQuery.ParamByName('FINALIZADA_EM').AsDateTime := TConstants.AgoraClinica;
         LQuery.ParamByName('ID').AsInteger := AConsultaId;
         LQuery.ExecSQL;
 

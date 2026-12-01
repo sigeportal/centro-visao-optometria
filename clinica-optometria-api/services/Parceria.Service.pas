@@ -138,7 +138,6 @@ var
   LQuery: iQuery;
   LStatus: string;
 begin
-  Inicializar;
   Result := TJSONArray.Create;
   LStatus := LowerCase(Trim(AStatus));
   if not MatchText(LStatus, ['', 'todos', 'ativo', 'inativo']) then
@@ -179,7 +178,6 @@ var
 begin
   if AId <= 0 then
     raise EParceriaValidacao.Create('Parceria invalida');
-  Inicializar;
   LQuery := TDatabase.Query;
   LQuery.Clear;
   LQuery.Add('SELECT PAR_ID, PAR_NOME, PAR_CNPJ, PAR_TELEFONE, PAR_EMAIL, ');
@@ -196,7 +194,6 @@ class function TParceriaService.Criar(const ADados: TJSONObject): TJSONObject;
 var
   LModel: TModelParceria;
 begin
-  Inicializar;
   Validar(ADados, 0);
   LModel := TModelParceria.Create(TDatabase.Connection);
   try
@@ -224,7 +221,6 @@ var
 begin
   if AId <= 0 then
     raise EParceriaValidacao.Create('Parceria invalida');
-  Inicializar;
   Validar(ADados, AId);
   LModel := TModelParceria.Create(TDatabase.Connection);
   try
@@ -253,7 +249,6 @@ var
 begin
   if AId <= 0 then
     raise EParceriaValidacao.Create('Parceria invalida');
-  Inicializar;
   LModel := TModelParceria.Create(TDatabase.Connection);
   try
     LModel.BuscaDadosTabela(AId);

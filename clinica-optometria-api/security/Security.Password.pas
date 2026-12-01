@@ -150,6 +150,8 @@ begin
         LIter := StrToIntDef(Copy(LIterStr, 3, MaxInt), PBKDF2_ITERATIONS)
       else
         LIter := StrToIntDef(LIterStr, PBKDF2_ITERATIONS);
+      if (LIter < 10000) or (LIter > 1000000) then
+        Exit(False);
       LSaltHex := LParts[3];
       LHashHex := LParts[4];
 
@@ -175,15 +177,8 @@ begin
     begin
       Result := True;
       APrecisaRehash := True; // Marca para migrar para PBKDF2 no login!
-      Exit;
     end;
-  end;
-
-  // 3. Fallback texto claro legado (durante transição de protótipo antigo)
-  if ComparacaoSegura(ASenhaInformada, LHashTrim) then
-  begin
-    Result := True;
-    APrecisaRehash := True;
+    Exit;
   end;
 end;
 

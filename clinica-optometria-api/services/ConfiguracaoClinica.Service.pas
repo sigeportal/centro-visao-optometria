@@ -23,6 +23,7 @@ implementation
 uses
   System.DateUtils,
   UnitDatabase,
+  UnitConstants,
   UnitConfiguracaoClinica.Model;
 
 class function TConfiguracaoClinicaService.Texto(ADados: TJSONObject;
@@ -49,7 +50,7 @@ begin
       LModel.Endereco := 'R. Severino Araujo 1316';
       LModel.Cidade := 'Fatima do Sul';
       LModel.Estado := 'MS';
-      LModel.AtualizadoEm := Now;
+      LModel.AtualizadoEm := TConstants.AgoraClinica;
       LModel.SalvaNoBanco(1);
     end;
   finally
@@ -61,7 +62,6 @@ class function TConfiguracaoClinicaService.Obter: TJSONObject;
 var
   LModel: TModelConfiguracaoClinica;
 begin
-  Inicializar;
   LModel := TModelConfiguracaoClinica.Create(TDatabase.Connection);
   try
     LModel.BuscaDadosTabela(1);
@@ -96,7 +96,6 @@ begin
   if Length(Texto(ADados, 'estado')) > 2 then
     raise EConfiguracaoClinicaValidacao.Create('UF deve possuir no maximo 2 caracteres');
 
-  Inicializar;
   LModel := TModelConfiguracaoClinica.Create(TDatabase.Connection);
   try
     LModel.BuscaDadosTabela(1);
@@ -108,7 +107,7 @@ begin
     LModel.Estado := UpperCase(Texto(ADados, 'estado'));
     LModel.Cep := Texto(ADados, 'cep');
     LModel.AtualizadoPor := AUsuarioId;
-    LModel.AtualizadoEm := Now;
+    LModel.AtualizadoEm := TConstants.AgoraClinica;
     LModel.SalvaNoBanco(1);
   finally
     LModel.Free;

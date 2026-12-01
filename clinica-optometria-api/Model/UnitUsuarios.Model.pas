@@ -3,17 +3,19 @@ unit UnitUsuarios.Model;
 interface
 
 uses
-  UnitPortalORM.Model;
+  UnitPortalORM.Model,
+  UnitTabelaBase.Model;
 
 type
   [TNomeTabela('USUARIOS', 'USU_CODIGO')]
-  TUsuarios = class(TTabela)
+  TUsuarios = class(TTabelaBase)
   private
     FCodigo: Integer;
     FLogin: string;
     FSenha: string;
     FFuncionario: Integer;
     FAtivo: Integer;
+    FFoto: string;
   public
     [TCampo('USU_CODIGO', 'INTEGER NOT NULL PRIMARY KEY')]
     property Codigo: Integer read FCodigo write FCodigo;
@@ -29,6 +31,9 @@ type
 
     [TCampo('USU_ATIVO', 'SMALLINT DEFAULT 1')]
     property Ativo: Integer read FAtivo write FAtivo;
+
+    [TCampo('USU_FOTO', 'VARCHAR(500)')]
+    property Foto: string read FFoto write FFoto;
   end;
 
 implementation

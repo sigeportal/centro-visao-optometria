@@ -22,7 +22,6 @@ type
     function DocumentoToJSON(ADocumentoId: Integer): TJSONObject;
   public
     class procedure Inicializar;
-    constructor Create;
     function Listar: TJSONArray;
     function ObterPorId(AId: Integer): TJSONObject;
     function Criar(APacienteId: Integer; const AProcedimento, AProfissional: string;
@@ -56,6 +55,8 @@ type
     function ImpressaoDocumento(ADocumentoId: Integer): TJSONObject;
     function ListarAnexos(AConsultaId: Integer): TJSONArray;
     function CriarAnexo(AConsultaId, AUsuarioId: Integer; ADados: TJSONObject): Integer;
+    function ObterDadosArquivoDocumento(ADocumentoId: Integer; out AConsultaId: Integer;
+      out ANomeArquivo, ACaminhoArquivo, AMimeType: string): Boolean;
   end;
 
 implementation
@@ -68,9 +69,12 @@ uses
   FireDAC.Stan.Param,
   UnitConnection.Model.Interfaces,
   UnitDatabase,
+  UnitConstants,
+  UnitFunctions,
   Models.Clinica,
   Atendimento.Service,
-  Dataset.JSON.Utils;
+  Dataset.JSON.Utils,
+  Storage.Service;
 
 const
   STATUS_AGENDADA = 'agendada';
@@ -202,7 +206,7 @@ begin
   if LValue = '' then
     Exit;
 
-  if (not TryISO8601ToDate(LValue, Result)) and (not TryStrToDate(LValue, Result)) then
+  if (not TryParseClinicDateTime(LValue, Result)) and (not TryStrToDate(LValue, Result)) then
     raise EConsultaValidacao.Create('Data invalida: ' + AName);
 end;
 
@@ -251,12 +255,6 @@ begin
   finally
     LService.Free;
   end;
-end;
-
-constructor TConsultaService.Create;
-begin
-  inherited Create;
-  GarantirTabelas;
 end;
 
 procedure TConsultaService.GarantirTabelas;
@@ -401,7 +399,7 @@ begin
       if LQuery.DataSet.Fields[I].IsNull then
         Result.AddPair(LowerCase(LQuery.DataSet.Fields[I].FieldName), TJSONNull.Create)
       else
-        Result.AddPair(LowerCase(LQuery.DataSet.Fields[I].FieldName), LQuery.DataSet.Fields[I].AsString);
+        Result.AddPair(LowerCase(LQuery.DataSet.Fields[I].FieldName), TDatasetJsonUtils.FieldToJSONValue(LQuery.DataSet.Fields[I]));
     end;
   end;
 end;
@@ -455,7 +453,7 @@ begin
     LProcedimento := 'Consulta';
 
   if AData <= 0 then
-    LData := Now
+    LData := TConstants.AgoraClinica
   else
     LData := AData;
 
@@ -472,7 +470,7 @@ begin
     if AData > 0 then
       LFinalizadaEm := AData
     else
-      LFinalizadaEm := Now;
+      LFinalizadaEm := TConstants.AgoraClinica;
   end
   else
     LFinalizadaEm := 0;
@@ -517,7 +515,7 @@ begin
           LQuery.ParamByName('CON_FINALIZADA_EM').Clear;
 
         LQuery.ParamByName('CON_ORIGEM').AsString := LOrigem;
-        LQuery.ParamByName('CON_CRIADO_EM').AsDateTime := Now;
+        LQuery.ParamByName('CON_CRIADO_EM').AsDateTime := TConstants.AgoraClinica;
 
         if AUsuarioId > 0 then
           LQuery.ParamByName('CON_CRIADO_POR').AsInteger := AUsuarioId
@@ -610,7 +608,7 @@ begin
       raise EConsultaNaoEncontrada.Create('Consulta nao encontrada');
 
     LConsulta.Status := STATUS_REALIZADA;
-    LConsulta.FinalizadaEm := Now;
+    LConsulta.FinalizadaEm := TConstants.AgoraClinica;
     LConsulta.SalvaNoBanco(1);
   finally
     LConsulta.Free;
@@ -734,7 +732,7 @@ begin
         if LConsulta.Data > 0 then
           LAnamnese.Data := LConsulta.Data
         else
-          LAnamnese.Data := Now;
+          LAnamnese.Data := TConstants.AgoraClinica;
       finally
         LConsulta.Free;
       end;
@@ -970,7 +968,7 @@ begin
         if LConsulta.Data > 0 then
           LPrescricao.Data := LConsulta.Data
         else
-          LPrescricao.Data := Now;
+          LPrescricao.Data := TConstants.AgoraClinica;
       finally
         LConsulta.Free;
       end;
@@ -1104,6 +1102,8 @@ begin
     AddStringPair(Result, 'tipo', LDocumento.Tipo);
     AddStringPair(Result, 'titulo', LDocumento.Titulo);
     AddStringPair(Result, 'nome', LDocumento.NomeArquivo);
+    AddStringPair(Result, 'caminho_arquivo', LDocumento.CaminhoArquivo);
+    AddStringPair(Result, 'url', LDocumento.CaminhoArquivo);
     AddStringPair(Result, 'mime_type', LDocumento.MimeType);
     Result.AddPair('tamanho', TJSONNumber.Create(LDocumento.Tamanho));
     AddDatePair(Result, 'data_upload', LDocumento.DataUpload);
@@ -1158,16 +1158,16 @@ begin
     LDocumento.Tipo := LTipo;
     LDocumento.Titulo := JsonString(ADados, 'titulo');
     LDocumento.NomeArquivo := JsonString(ADados, 'nome', JsonString(ADados, 'nome_arquivo'));
-    LDocumento.CaminhoArquivo := JsonString(ADados, 'url', JsonString(ADados, 'caminho_arquivo'));
+    LDocumento.CaminhoArquivo := '';
     LDocumento.MimeType := JsonString(ADados, 'mime_type');
     LDocumento.Tamanho := JsonInt(ADados, 'tamanho');
-    LDocumento.DataUpload := Now;
+    LDocumento.DataUpload := TConstants.AgoraClinica;
     LDocumento.Conteudo := JsonString(ADados, 'conteudo');
     LDocumento.Status := DOCUMENTO_RASCUNHO;
     LDocumento.Versao := 1;
     LDocumento.DocumentoOrigemId := 0;
     LDocumento.AtualizadoPor := AUsuarioId;
-    LDocumento.AtualizadoEm := Now;
+    LDocumento.AtualizadoEm := TConstants.AgoraClinica;
 
     if LOrigemId > 0 then
     begin
@@ -1224,7 +1224,7 @@ begin
       LDocumento.NomeArquivo := LNome;
       LDocumento.CaminhoArquivo := LURL;
       LDocumento.AtualizadoPor := AUsuarioId;
-      LDocumento.AtualizadoEm := Now;
+      LDocumento.AtualizadoEm := TConstants.AgoraClinica;
       LDocumento.SalvaNoBanco(1);
       Exit;
     end;
@@ -1246,7 +1246,7 @@ begin
     if LDocumento.Versao <= 0 then
       LDocumento.Versao := 1;
     LDocumento.AtualizadoPor := AUsuarioId;
-    LDocumento.AtualizadoEm := Now;
+    LDocumento.AtualizadoEm := TConstants.AgoraClinica;
     LDocumento.SalvaNoBanco(1);
   finally
     LDocumento.Free;
@@ -1291,9 +1291,9 @@ begin
 
     LDocumento.Status := DOCUMENTO_EMITIDO;
     LDocumento.EmitidoPor := AUsuarioId;
-    LDocumento.EmitidoEm := Now;
+    LDocumento.EmitidoEm := TConstants.AgoraClinica;
     LDocumento.AtualizadoPor := AUsuarioId;
-    LDocumento.AtualizadoEm := Now;
+    LDocumento.AtualizadoEm := TConstants.AgoraClinica;
     LDocumento.SalvaNoBanco(1);
 
     if LAnteriorId > 0 then
@@ -1305,7 +1305,7 @@ begin
         begin
           LAnterior.Status := DOCUMENTO_SUBSTITUIDO;
           LAnterior.AtualizadoPor := AUsuarioId;
-          LAnterior.AtualizadoEm := Now;
+          LAnterior.AtualizadoEm := TConstants.AgoraClinica;
           LAnterior.SalvaNoBanco(1);
         end;
       finally
@@ -1332,6 +1332,7 @@ begin
   LQuery.Clear;
   LQuery.Add('SELECT DOC_ID AS ID, DOC_CONSULTA_ID AS CONSULTA_ID, DOC_PACIENTE_ID AS PACIENTE_ID, ');
   LQuery.Add('DOC_TITULO AS TITULO, DOC_NOME_ARQUIVO AS NOME, DOC_CAMINHO_ARQUIVO AS URL, ');
+  LQuery.Add('DOC_MIME_TYPE AS MIME_TYPE, DOC_TAMANHO AS TAMANHO, ');
   LQuery.Add('DOC_DATA_UPLOAD AS DATA_UPLOAD, DOC_STATUS AS STATUS, DOC_CRIADO_POR AS CRIADO_POR ');
   LQuery.Add('FROM DOCUMENTOS_CONSULTA WHERE DOC_CONSULTA_ID = :CONSULTA_ID AND DOC_TIPO = :TIPO ');
   LQuery.Add('ORDER BY DOC_DATA_UPLOAD DESC, DOC_ID DESC');
@@ -1345,19 +1346,28 @@ function TConsultaService.CriarAnexo(AConsultaId, AUsuarioId: Integer;
   ADados: TJSONObject): Integer;
 var
   LDocumento: TModelDocumentoConsulta;
-  LNome, LURL: string;
+  LNome, LURL, LConteudoBase64, LMimeType, LCaminhoRelativo: string;
+  LTamanhoBytes: Int64;
 begin
   ValidarConsultaEditavel(AConsultaId);
   if not Assigned(ADados) then
     raise EConsultaValidacao.Create('Payload invalido');
 
   LNome := JsonString(ADados, 'nome');
-  LURL := JsonString(ADados, 'url');
+  if LNome = '' then
+    LNome := JsonString(ADados, 'nome_arquivo');
   if (LNome = '') or (Length(LNome) > 255) then
     raise EConsultaValidacao.Create('Nome do documento invalido');
-  if (Length(LURL) > 500) or
-    ((not StartsText('https://', LURL)) and (not StartsText('http://', LURL))) then
-    raise EConsultaValidacao.Create('Informe um link valido iniciado por http:// ou https://');
+
+  LConteudoBase64 := JsonString(ADados, 'conteudo_base64');
+  if LConteudoBase64 = '' then
+    LConteudoBase64 := JsonString(ADados, 'arquivo_base64');
+
+  LURL := JsonString(ADados, 'url');
+  LMimeType := JsonString(ADados, 'mime_type');
+
+  if (LConteudoBase64 = '') and (LURL = '') then
+    raise EConsultaValidacao.Create('Informe o conteudo do arquivo em base64 ou uma URL valida');
 
   LDocumento := TModelDocumentoConsulta.Create(TDatabase.Connection);
   try
@@ -1367,16 +1377,76 @@ begin
     LDocumento.Tipo := DOCUMENTO_ANEXO;
     LDocumento.Titulo := LNome;
     LDocumento.NomeArquivo := LNome;
-    LDocumento.CaminhoArquivo := LURL;
-    LDocumento.DataUpload := Now;
+    LDocumento.DataUpload := TConstants.AgoraClinica;
     LDocumento.Status := ANEXO_VINCULADO;
     LDocumento.CriadoPor := AUsuarioId;
     LDocumento.AtualizadoPor := AUsuarioId;
-    LDocumento.AtualizadoEm := Now;
+    LDocumento.AtualizadoEm := TConstants.AgoraClinica;
+
+    if LConteudoBase64 <> '' then
+    begin
+      try
+        if not TStorageService.SalvarDocumentoBase64(LNome, LMimeType, LConteudoBase64, LCaminhoRelativo, LTamanhoBytes) then
+          raise EConsultaValidacao.Create('Falha ao processar e salvar anexo');
+      except
+        on E: EStorageValidacao do
+          raise EConsultaValidacao.Create(E.Message);
+        on E: Exception do
+          raise EConsultaValidacao.Create('Erro ao salvar documento: ' + E.Message);
+      end;
+
+      LDocumento.CaminhoArquivo := LCaminhoRelativo;
+      if LMimeType = '' then
+        LMimeType := TStorageService.MimeTypeDoArquivo(LCaminhoRelativo);
+      LDocumento.MimeType := LMimeType;
+      LDocumento.Tamanho := LTamanhoBytes;
+    end
+    else
+    begin
+      if (Length(LURL) > 500) or
+        ((not StartsText('https://', LURL)) and (not StartsText('http://', LURL))) then
+        raise EConsultaValidacao.Create('Informe um link valido iniciado por http:// ou https://');
+
+      LDocumento.CaminhoArquivo := LURL;
+      LDocumento.MimeType := LMimeType;
+      LDocumento.Tamanho := 0;
+    end;
+
     LDocumento.SalvaNoBanco(1);
     Result := LDocumento.Id;
   finally
     LDocumento.Free;
+  end;
+end;
+
+function TConsultaService.ObterDadosArquivoDocumento(ADocumentoId: Integer;
+  out AConsultaId: Integer; out ANomeArquivo, ACaminhoArquivo, AMimeType: string): Boolean;
+var
+  LDoc: TModelDocumentoConsulta;
+begin
+  AConsultaId := 0;
+  ANomeArquivo := '';
+  ACaminhoArquivo := '';
+  AMimeType := '';
+
+  if ADocumentoId <= 0 then
+    raise EConsultaValidacao.Create('Identificador de documento invalido');
+
+  LDoc := TModelDocumentoConsulta.Create(TDatabase.Connection);
+  try
+    LDoc.BuscaDadosTabela(ADocumentoId);
+    if LDoc.Id <= 0 then
+      raise EConsultaNaoEncontrada.Create('Documento nao encontrado');
+    if (not SameText(Trim(LDoc.Tipo), DOCUMENTO_ANEXO)) or (Trim(LDoc.CaminhoArquivo) = '') then
+      raise EConsultaNaoEncontrada.Create('Arquivo anexo nao encontrado');
+
+    AConsultaId := LDoc.ConsultaId;
+    ANomeArquivo := LDoc.NomeArquivo;
+    ACaminhoArquivo := LDoc.CaminhoArquivo;
+    AMimeType := LDoc.MimeType;
+    Result := True;
+  finally
+    LDoc.Free;
   end;
 end;
 

@@ -22,6 +22,9 @@ uses
   Autorizacao.Controller,
   Funcionario.Controller,
   Catalogo.Controller,
+  Paciente.Service,
+  Agenda.Service,
+  Atendimento.Service,
   Funcionario.Service,
   Parceria.Service,
   Procedimento.Service,
@@ -36,12 +39,14 @@ uses
   Auth.Controller;
 
 type
+  {$M+}
   THealthResponse = class
   private
     Fstatus: string;
   published
     property status: string read Fstatus write Fstatus;
   end;
+  {$M-}
 
 class procedure TAppRoutes.Routes;
 begin
@@ -53,6 +58,9 @@ begin
   TFichaClinicaService.Inicializar;
   TFichaClinicaDadosService.Inicializar;
   TConfiguracaoClinicaService.Inicializar;
+  TPacienteService.Inicializar;
+  TAgendaService.Inicializar;
+  TAtendimentoService.Inicializar;
   TConsultaService.Inicializar;
   THorse.Use(MiddlewareAuth);
 

@@ -33,6 +33,7 @@ uses
   Data.DB,
   UnitConnection.Model.Interfaces,
   UnitDatabase,
+  UnitConstants,
   UnitFichaClinicaDados.Model;
 
 const
@@ -358,13 +359,13 @@ begin
       LModel.ConsultaId := AConsultaId;
       LModel.Secao := LSecao;
       LModel.CriadoPor := AUsuarioId;
-      LModel.CriadoEm := Now;
+      LModel.CriadoEm := TConstants.AgoraClinica;
     end;
 
     LModel.Versao := VERSAO_CONTRATO;
     LModel.Conteudo := AConteudo.ToJSON;
     LModel.AtualizadoPor := AUsuarioId;
-    LModel.AtualizadoEm := Now;
+    LModel.AtualizadoEm := TConstants.AgoraClinica;
     LModel.SalvaNoBanco(1);
     LId := LModel.Id;
   finally

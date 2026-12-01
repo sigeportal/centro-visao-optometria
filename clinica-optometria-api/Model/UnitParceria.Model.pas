@@ -3,11 +3,12 @@ unit UnitParceria.Model;
 interface
 
 uses
-  UnitPortalORM.Model;
+  UnitPortalORM.Model,
+  UnitTabelaBase.Model;
 
 type
   [TNomeTabela('PARCERIAS', 'PAR_ID')]
-  TModelParceria = class(TTabela)
+  TModelParceria = class(TTabelaBase)
   private
     FId: Integer;
     FNome: string;

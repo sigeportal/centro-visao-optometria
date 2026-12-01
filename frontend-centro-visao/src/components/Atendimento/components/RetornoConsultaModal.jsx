@@ -49,14 +49,22 @@ const RETURN_MOTIVO_BY_TYPE = {
   outro: '',
 };
 
+function toLocalIsoDate(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 function calculatePresetDate(preset) {
   const d = new Date();
   if (preset.getDays) {
     d.setDate(d.getDate() + preset.getDays());
   } else if (preset.getMonths) {
+    const targetDay = d.getDate();
+    d.setDate(1);
     d.setMonth(d.getMonth() + preset.getMonths());
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(targetDay, lastDay));
   }
-  return d.toISOString().split('T')[0];
+  return toLocalIsoDate(d);
 }
 
 export default function RetornoConsultaModal({
@@ -88,9 +96,9 @@ export default function RetornoConsultaModal({
       setForm({
         conduta: 'retorno',
         tipo: 'adaptacao',
-        data_retorno: defaultReturnDate.toISOString().split('T')[0],
+        data_retorno: toLocalIsoDate(defaultReturnDate),
         motivo: 'Adaptação de novas lentes/óculos',
-        nova_consulta_data: defaultOneYear.toISOString().split('T')[0],
+        nova_consulta_data: toLocalIsoDate(defaultOneYear),
         nova_consulta_motivo: 'Revisão periódica anual da saúde visual e validade dos óculos',
         observacao: '',
       });
@@ -265,7 +273,7 @@ export default function RetornoConsultaModal({
                   <input
                     type="date"
                     value={form.data_retorno}
-                    min={consultation?.dateIso || new Date().toISOString().split('T')[0]}
+                    min={consultation?.dateIso || toLocalIsoDate(new Date())}
                     onChange={(e) => setForm((c) => ({ ...c, data_retorno: e.target.value }))}
                     className="clinical-input h-9 text-xs font-mono font-medium text-slate-900"
                     disabled={saving}
@@ -345,7 +353,7 @@ export default function RetornoConsultaModal({
                 <input
                   type="date"
                   value={form.nova_consulta_data}
-                  min={consultation?.dateIso || new Date().toISOString().split('T')[0]}
+                  min={consultation?.dateIso || toLocalIsoDate(new Date())}
                   onChange={(e) => setForm((c) => ({ ...c, nova_consulta_data: e.target.value }))}
                   className="clinical-input h-9 text-xs font-mono font-medium text-slate-900"
                   disabled={saving}

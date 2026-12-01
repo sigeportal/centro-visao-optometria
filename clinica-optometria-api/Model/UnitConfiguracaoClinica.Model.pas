@@ -4,11 +4,12 @@ interface
 
 uses
   System.SysUtils,
-  UnitPortalORM.Model;
+  UnitPortalORM.Model,
+  UnitTabelaBase.Model;
 
 type
   [TNomeTabela('CONFIGURACAO_CLINICA', 'CFG_ID')]
-  TModelConfiguracaoClinica = class(TTabela)
+  TModelConfiguracaoClinica = class(TTabelaBase)
   private
     FId: Integer;
     FNome: string;

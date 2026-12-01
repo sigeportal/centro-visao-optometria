@@ -48,7 +48,7 @@ var
   LCorrelationId: string;
 begin
   try
-    LBody := Req.Body<TJSONObject>;
+    LBody := TResponseUtils.BodyAsJSONObject(Req);
     if not Assigned(LBody) then
     begin
       Res.Send<TJSONObject>(TResponseUtils.BadRequest('Dados de login nao fornecidos'))

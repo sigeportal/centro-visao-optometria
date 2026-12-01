@@ -3,11 +3,12 @@ unit UnitProcedimento.Model;
 interface
 
 uses
-  UnitPortalORM.Model;
+  UnitPortalORM.Model,
+  UnitTabelaBase.Model;
 
 type
   [TNomeTabela('PROCEDIMENTOS', 'PRO_ID')]
-  TModelProcedimento = class(TTabela)
+  TModelProcedimento = class(TTabelaBase)
   private
     FId: Integer;
     FNome: string;
