@@ -28,6 +28,7 @@ uses
   Funcionario.Service,
   Parceria.Service,
   Procedimento.Service,
+  OrigemPaciente.Service,
   Autorizacao.Service,
   FichaClinica.Service,
   FichaClinicaDados.Service,
@@ -55,6 +56,7 @@ begin
   TFuncionarioService.Inicializar;
   TParceriaService.Inicializar;
   TProcedimentoService.Inicializar;
+  TOrigemPacienteService.Inicializar;
   TFichaClinicaService.Inicializar;
   TFichaClinicaDadosService.Inicializar;
   TConfiguracaoClinicaService.Inicializar;

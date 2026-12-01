@@ -5,6 +5,7 @@ import {
   CheckCircle2, 
   SlidersHorizontal, 
   FileSpreadsheet,
+  Megaphone,
   ShieldCheck,
   Briefcase as BriefcaseBusiness,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import DadosClinicaTab from './components/DadosClinicaTab';
 import ProcedimentosPrecosTab from './components/ProcedimentosPrecosTab';
 import UsuariosPermissoesTab from './components/UsuariosPermissoesTab';
 import FuncionariosTab from './components/FuncionariosTab';
+import OrigensPacienteTab from './components/OrigensPacienteTab';
 import ToastNotification from '../Common/ToastNotification';
 
 export default function ConfiguracoesView() {
@@ -90,6 +92,7 @@ export default function ConfiguracoesView() {
     { id: 'fichaClinica', label: 'Ficha Clínica', icon: FileSpreadsheet },
     ...(canAdminister ? [
       { id: 'parcerias', label: 'Parcerias', icon: Building2 },
+      { id: 'origensPaciente', label: 'Como Conheceu', icon: Megaphone },
       { id: 'clinica', label: 'Dados da Clínica', icon: SlidersHorizontal },
       { id: 'precos', label: 'Procedimentos & Preços', icon: DollarSign },
       { id: 'funcionarios', label: 'Funcionários', icon: BriefcaseBusiness },
@@ -149,6 +152,10 @@ export default function ConfiguracoesView() {
 
       {activeSubTab === 'parcerias' && (
         <ParceriasTab onShowSuccess={triggerSuccessToast} />
+      )}
+
+      {activeSubTab === 'origensPaciente' && (
+        <OrigensPacienteTab onShowSuccess={triggerSuccessToast} />
       )}
 
       {activeSubTab === 'clinica' && (

@@ -70,3 +70,8 @@ export async function atualizarStatusPaciente(id, ativo) {
   const response = await api.patch(`/v1/pacientes/${id}/ativo`, { ativo: Boolean(ativo) });
   return response.data?.data;
 }
+
+export async function listarOrigensAtivasPaciente(options = {}) {
+  const response = await api.get('/v1/pacientes/origens', { signal: options.signal });
+  return Array.isArray(response.data?.data) ? response.data.data : [];
+}

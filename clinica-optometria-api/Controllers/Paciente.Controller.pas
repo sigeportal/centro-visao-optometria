@@ -10,6 +10,7 @@ type
   public
     class procedure Registrar;
     class procedure Listar(Req: THorseRequest; Res: THorseResponse; Next: TProc);
+    class procedure ListarOrigens(Req: THorseRequest; Res: THorseResponse; Next: TProc);
     class procedure ObterPorId(Req: THorseRequest; Res: THorseResponse; Next: TProc);
     class procedure Criar(Req: THorseRequest; Res: THorseResponse; Next: TProc);
     class procedure Atualizar(Req: THorseRequest; Res: THorseResponse; Next: TProc);
@@ -81,6 +82,7 @@ uses
   Autorizacao.Middleware,
   Autorizacao.Service,
   Paciente.Service,
+  OrigemPaciente.Service,
   Auditoria.Service,
   Correlation.Middleware,
   Response.Utils,
@@ -89,6 +91,7 @@ uses
 class procedure TPacienteController.Registrar;
 begin
   THorse.Group.Prefix('/v1/pacientes').Get('', AutorizarRota(PERM_PACIENTE_CONSULTAR, Listar));
+  THorse.Group.Prefix('/v1/pacientes').Get('/origens', AutorizarRota(PERM_PACIENTE_CONSULTAR, ListarOrigens));
   THorse.Group.Prefix('/v1/pacientes').Get('/:id', AutorizarRota(PERM_PACIENTE_CONSULTAR, ObterPorId));
   THorse.Group.Prefix('/v1/pacientes').Post('', AutorizarRota(PERM_PACIENTE_ALTERAR, Criar));
   THorse.Group.Prefix('/v1/pacientes').Put('/:id', AutorizarRota(PERM_PACIENTE_ALTERAR, Atualizar));
@@ -135,6 +138,25 @@ begin
     end;
   finally
     Service.Free;
+  end;
+end;
+
+class procedure TPacienteController.ListarOrigens(Req: THorseRequest; Res: THorseResponse; Next: TProc);
+var
+  LCorrelationId: string;
+begin
+  LCorrelationId := ObterCorrelationId(Req);
+  try
+    Res.Send<TJSONObject>(
+      TResponseUtils.Success('Opcoes de origem listadas com sucesso', TOrigemPacienteService.ListarAtivas)
+    ).Status(THTTPStatus.OK);
+  except
+    on E: Exception do
+    begin
+      TLogger.Error(Format('[%s] %s', [LCorrelationId, 'PacienteController.ListarOrigens']), E);
+      Res.Send<TJSONObject>(TResponseUtils.InternalError('Ocorreu um erro interno ao processar a solicitacao', LCorrelationId))
+        .Status(THTTPStatus.InternalServerError);
+    end;
   end;
 end;
 

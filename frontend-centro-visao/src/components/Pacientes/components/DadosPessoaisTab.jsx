@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Camera, Loader2, Save, Trash2, User } from 'lucide-react';
 import { calculateAge, maskCPF, maskRG, maskPhone } from '../../../utils/formatters';
 import { compressImage, formatFileSize, resolvePhotoUrl } from '../../../utils/imageCompressor';
+import OrigemPacienteSelect from './OrigemPacienteSelect';
 
 function getInitials(name) {
   return String(name || '')
@@ -304,6 +305,17 @@ export default function DadosPessoaisTab({
                 value={formData.occupation}
                 onChange={(e) => setFormData({ ...formData, occupation: e.target.value })}
                 className="clinical-input font-medium"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="clinical-label">
+                Como conheceu a clínica?
+              </label>
+              <OrigemPacienteSelect
+                disabled={!isEditing}
+                value={formData.origin || ''}
+                onChange={(value) => setFormData({ ...formData, origin: value })}
               />
             </div>
           </div>

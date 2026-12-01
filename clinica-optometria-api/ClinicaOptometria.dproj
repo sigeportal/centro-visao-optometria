@@ -137,6 +137,7 @@
         <DCCReference Include="services\Funcionario.Service.pas"/>
         <DCCReference Include="services\Parceria.Service.pas"/>
         <DCCReference Include="services\Procedimento.Service.pas"/>
+        <DCCReference Include="services\OrigemPaciente.Service.pas"/>
         <DCCReference Include="services\Storage.Service.pas"/>
         <DCCReference Include="Model\Models.Clinica.pas"/>
         <DCCReference Include="Model\UnitTabelaBase.Model.pas"/>
@@ -154,6 +155,7 @@
         <DCCReference Include="Model\UnitUsuarioPerfil.Model.pas"/>
         <DCCReference Include="Model\UnitParceria.Model.pas"/>
         <DCCReference Include="Model\UnitProcedimento.Model.pas"/>
+        <DCCReference Include="Model\UnitOrigemPaciente.Model.pas"/>
         <DCCReference Include="utils\Dataset.JSON.Utils.pas"/>
         <DCCReference Include="utils\UnitFunctions.pas"/>
         <DCCReference Include="services\Auth.Service.pas"/>

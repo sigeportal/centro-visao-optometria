@@ -4,9 +4,10 @@ import { criarPaciente, obterPaciente } from '../../api/pacientes';
 import { adaptPatient, calculateAge, patientPayload } from '../../domain/pacientes';
 import { maskCPF, maskPhone } from '../../utils/formatters';
 import { compressImage, formatFileSize } from '../../utils/imageCompressor';
+import OrigemPacienteSelect from './components/OrigemPacienteSelect';
 
 const INITIAL_FORM = {
-  name: '', socialName: '', birthDate: '', gender: '', occupation: '', phone: '', cpf: '',
+  name: '', socialName: '', birthDate: '', gender: '', occupation: '', origin: '', phone: '', cpf: '',
   address: '', city: '', state: '', responsibleName: '', responsibleCpf: '',
   photo: '',
 };
@@ -281,16 +282,26 @@ export default function NovoPacienteModal({ isOpen, onClose, onSaveAndAttend }) 
               </select>
             </div>
           </div>
-          <div>
-            <label className="clinical-label">Profissão / Ocupação</label>
-            <input
-              type="text"
-              maxLength={100}
-              value={form.occupation}
-              onChange={(event) => updateField('occupation', event.target.value)}
-              className="clinical-input font-medium"
-              placeholder="Ex.: Professor(a), Estudante, Autônomo(a)"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="clinical-label">Profissão / Ocupação</label>
+              <input
+                type="text"
+                maxLength={100}
+                value={form.occupation}
+                onChange={(event) => updateField('occupation', event.target.value)}
+                className="clinical-input font-medium"
+                placeholder="Ex.: Professor(a), Estudante, Autônomo(a)"
+              />
+            </div>
+            <div>
+              <label className="clinical-label">Como conheceu a clínica?</label>
+              <OrigemPacienteSelect
+                value={form.origin}
+                onChange={(value) => updateField('origin', value)}
+                active={isOpen}
+              />
+            </div>
           </div>
           <div>
             <label className="clinical-label">Logradouro e Número</label>
