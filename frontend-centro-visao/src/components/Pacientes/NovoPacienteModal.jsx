@@ -6,7 +6,7 @@ import { maskCPF, maskPhone } from '../../utils/formatters';
 import { compressImage, formatFileSize } from '../../utils/imageCompressor';
 
 const INITIAL_FORM = {
-  name: '', socialName: '', birthDate: '', gender: '', phone: '', cpf: '',
+  name: '', socialName: '', birthDate: '', gender: '', occupation: '', phone: '', cpf: '',
   address: '', city: '', state: '', responsibleName: '', responsibleCpf: '',
   photo: '',
 };
@@ -280,6 +280,17 @@ export default function NovoPacienteModal({ isOpen, onClose, onSaveAndAttend }) 
                 <option value="Outro">Outro</option>
               </select>
             </div>
+          </div>
+          <div>
+            <label className="clinical-label">Profissão / Ocupação</label>
+            <input
+              type="text"
+              maxLength={100}
+              value={form.occupation}
+              onChange={(event) => updateField('occupation', event.target.value)}
+              className="clinical-input font-medium"
+              placeholder="Ex.: Professor(a), Estudante, Autônomo(a)"
+            />
           </div>
           <div>
             <label className="clinical-label">Logradouro e Número</label>
