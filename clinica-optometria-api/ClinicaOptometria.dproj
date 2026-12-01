@@ -125,6 +125,7 @@
         <DCCReference Include="Controllers\FichaClinica.Controller.pas"/>
         <DCCReference Include="Controllers\Dashboard.Controller.pas"/>
         <DCCReference Include="Controllers\Paciente.Controller.pas"/>
+        <DCCReference Include="Controllers\CapturaFoto.Controller.pas"/>
         <DCCReference Include="services\Agenda.Service.pas"/>
         <DCCReference Include="services\Atendimento.Service.pas"/>
         <DCCReference Include="services\ConfiguracaoClinica.Service.pas"/>
@@ -137,7 +138,9 @@
         <DCCReference Include="services\Funcionario.Service.pas"/>
         <DCCReference Include="services\Parceria.Service.pas"/>
         <DCCReference Include="services\Procedimento.Service.pas"/>
+        <DCCReference Include="services\OrigemPaciente.Service.pas"/>
         <DCCReference Include="services\Storage.Service.pas"/>
+        <DCCReference Include="services\CapturaFoto.Service.pas"/>
         <DCCReference Include="Model\Models.Clinica.pas"/>
         <DCCReference Include="Model\UnitTabelaBase.Model.pas"/>
         <DCCReference Include="Model\UnitAgendamento.Model.pas"/>
@@ -154,6 +157,8 @@
         <DCCReference Include="Model\UnitUsuarioPerfil.Model.pas"/>
         <DCCReference Include="Model\UnitParceria.Model.pas"/>
         <DCCReference Include="Model\UnitProcedimento.Model.pas"/>
+        <DCCReference Include="Model\UnitOrigemPaciente.Model.pas"/>
+        <DCCReference Include="Model\UnitCapturaFotoSessao.Model.pas"/>
         <DCCReference Include="utils\Dataset.JSON.Utils.pas"/>
         <DCCReference Include="utils\UnitFunctions.pas"/>
         <DCCReference Include="services\Auth.Service.pas"/>

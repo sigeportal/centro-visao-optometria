@@ -1,7 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Camera, Loader2, Save, Trash2, User } from 'lucide-react';
+import { Camera, Loader2, Save, Smartphone, Trash2, Upload, User } from 'lucide-react';
 import { calculateAge, maskCPF, maskRG, maskPhone } from '../../../utils/formatters';
 import { compressImage, formatFileSize, resolvePhotoUrl } from '../../../utils/imageCompressor';
+import CameraCaptureModal, { useCameraAvailability } from '../../Common/CameraCaptureModal';
+import QrCodeFotoModal from '../../Common/QrCodeFotoModal';
+import OrigemPacienteSelect from './OrigemPacienteSelect';
 
 function getInitials(name) {
   return String(name || '')
@@ -21,15 +24,26 @@ export default function DadosPessoaisTab({
   onSave
 }) {
   const currentAge = calculateAge(formData.birthDate);
+  const cameraMode = useCameraAvailability();
   const [compressing, setCompressing] = useState(false);
   const [photoSizeInfo, setPhotoSizeInfo] = useState('');
   const [error, setError] = useState('');
   const [imgError, setImgError] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const fileInputRef = useRef(null);
+  const captureInputRef = useRef(null);
 
   useEffect(() => {
     setImgError(false);
   }, [formData.photo]);
+
+  useEffect(() => {
+    if (!isEditing) {
+      setCameraOpen(false);
+      setQrOpen(false);
+    }
+  }, [isEditing]);
 
   const handlePhotoChange = async (event) => {
     const file = event.target.files?.[0];
@@ -60,7 +74,18 @@ export default function DadosPessoaisTab({
     } finally {
       setCompressing(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+      if (captureInputRef.current) captureInputRef.current.value = '';
     }
+  };
+
+  const handleCameraCapture = (compressed) => {
+    setFormData({
+      ...formData,
+      photo: compressed.dataUrl,
+      foto: compressed.dataUrl,
+    });
+    setPhotoSizeInfo(`Foto otimizada: ${formatFileSize(compressed.sizeBytes)}`);
+    setError('');
   };
 
   const handleRemovePhoto = () => {
@@ -71,6 +96,7 @@ export default function DadosPessoaisTab({
     });
     setPhotoSizeInfo('');
     if (fileInputRef.current) fileInputRef.current.value = '';
+    if (captureInputRef.current) captureInputRef.current.value = '';
   };
 
   return (
@@ -183,14 +209,50 @@ export default function DadosPessoaisTab({
                     className="hidden"
                     onChange={handlePhotoChange}
                   />
+                  {cameraMode === 'file-capture' && (
+                    <input
+                      ref={captureInputRef}
+                      type="file"
+                      accept="image/*"
+                      capture="user"
+                      className="hidden"
+                      onChange={handlePhotoChange}
+                    />
+                  )}
                   <button
                     type="button"
                     disabled={compressing}
                     onClick={() => fileInputRef.current?.click()}
                     className="btn-secondary !py-1.5 !px-2.5 !text-xs flex items-center gap-1.5 font-semibold"
                   >
-                    <Camera className="w-3.5 h-3.5 text-forest-700" />
-                    <span>{formData.photo ? 'Alterar Foto' : 'Adicionar Foto'}</span>
+                    <Upload className="w-3.5 h-3.5 text-forest-700" />
+                    <span>Enviar arquivo</span>
+                  </button>
+
+                  {cameraMode !== 'none' && (
+                    <button
+                      type="button"
+                      disabled={compressing}
+                      onClick={() => (
+                        cameraMode === 'stream'
+                          ? setCameraOpen(true)
+                          : captureInputRef.current?.click()
+                      )}
+                      className="btn-secondary !py-1.5 !px-2.5 !text-xs flex items-center gap-1.5 font-semibold"
+                    >
+                      <Camera className="w-3.5 h-3.5 text-forest-700" />
+                      <span>Usar câmera</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={compressing}
+                    onClick={() => setQrOpen(true)}
+                    className="btn-secondary !py-1.5 !px-2.5 !text-xs flex items-center gap-1.5 font-semibold"
+                  >
+                    <Smartphone className="w-3.5 h-3.5 text-forest-700" />
+                    <span>Capturar pelo celular</span>
                   </button>
 
                   {formData.photo && (
@@ -304,6 +366,17 @@ export default function DadosPessoaisTab({
                 value={formData.occupation}
                 onChange={(e) => setFormData({ ...formData, occupation: e.target.value })}
                 className="clinical-input font-medium"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="clinical-label">
+                Como conheceu a clínica?
+              </label>
+              <OrigemPacienteSelect
+                disabled={!isEditing}
+                value={formData.origin || ''}
+                onChange={(value) => setFormData({ ...formData, origin: value })}
               />
             </div>
           </div>
@@ -448,6 +521,18 @@ export default function DadosPessoaisTab({
 
       </div>
 
+      {cameraMode === 'stream' && (
+        <CameraCaptureModal
+          isOpen={isEditing && cameraOpen}
+          onClose={() => setCameraOpen(false)}
+          onCapture={handleCameraCapture}
+        />
+      )}
+      <QrCodeFotoModal
+        isOpen={isEditing && qrOpen}
+        onClose={() => setQrOpen(false)}
+        onCapture={handleCameraCapture}
+      />
     </div>
   );
 }

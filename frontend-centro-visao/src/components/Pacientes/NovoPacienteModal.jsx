@@ -1,12 +1,15 @@
 import { useState, useRef } from 'react';
-import { CalendarPlus, Camera, Check, Loader2, Trash2, User, X } from 'lucide-react';
+import { CalendarPlus, Camera, Check, Loader2, Smartphone, Trash2, Upload, User, X } from 'lucide-react';
 import { criarPaciente, obterPaciente } from '../../api/pacientes';
 import { adaptPatient, calculateAge, patientPayload } from '../../domain/pacientes';
 import { maskCPF, maskPhone } from '../../utils/formatters';
 import { compressImage, formatFileSize } from '../../utils/imageCompressor';
+import CameraCaptureModal, { useCameraAvailability } from '../Common/CameraCaptureModal';
+import QrCodeFotoModal from '../Common/QrCodeFotoModal';
+import OrigemPacienteSelect from './components/OrigemPacienteSelect';
 
 const INITIAL_FORM = {
-  name: '', socialName: '', birthDate: '', gender: '', phone: '', cpf: '',
+  name: '', socialName: '', birthDate: '', gender: '', occupation: '', origin: '', phone: '', cpf: '',
   address: '', city: '', state: '', responsibleName: '', responsibleCpf: '',
   photo: '',
 };
@@ -26,12 +29,16 @@ function getInitials(name) {
 }
 
 export default function NovoPacienteModal({ isOpen, onClose, onSaveAndAttend }) {
+  const cameraMode = useCameraAvailability();
   const [form, setForm] = useState(INITIAL_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [photoCompressing, setPhotoCompressing] = useState(false);
   const [photoSizeInfo, setPhotoSizeInfo] = useState('');
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const fileInputRef = useRef(null);
+  const captureInputRef = useRef(null);
 
   if (!isOpen) return null;
 
@@ -40,6 +47,8 @@ export default function NovoPacienteModal({ isOpen, onClose, onSaveAndAttend }) 
 
   const closeModal = () => {
     if (saving || photoCompressing) return;
+    setCameraOpen(false);
+    setQrOpen(false);
     setForm(INITIAL_FORM);
     setError('');
     setPhotoSizeInfo('');
@@ -72,13 +81,21 @@ export default function NovoPacienteModal({ isOpen, onClose, onSaveAndAttend }) 
     } finally {
       setPhotoCompressing(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+      if (captureInputRef.current) captureInputRef.current.value = '';
     }
+  };
+
+  const handleCameraCapture = (compressed) => {
+    updateField('photo', compressed.dataUrl);
+    setPhotoSizeInfo(`Foto otimizada: ${formatFileSize(compressed.sizeBytes)}`);
+    setError('');
   };
 
   const handleRemovePhoto = () => {
     updateField('photo', '');
     setPhotoSizeInfo('');
     if (fileInputRef.current) fileInputRef.current.value = '';
+    if (captureInputRef.current) captureInputRef.current.value = '';
   };
 
   const handleSave = async (scheduleNow = false) => {
@@ -180,14 +197,50 @@ export default function NovoPacienteModal({ isOpen, onClose, onSaveAndAttend }) 
                   className="hidden"
                   onChange={handlePhotoChange}
                 />
+                {cameraMode === 'file-capture' && (
+                  <input
+                    ref={captureInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="user"
+                    className="hidden"
+                    onChange={handlePhotoChange}
+                  />
+                )}
                 <button
                   type="button"
                   disabled={saving || photoCompressing}
                   onClick={() => fileInputRef.current?.click()}
                   className="btn-secondary !py-1.5 !px-2.5 !text-xs flex items-center gap-1.5 font-semibold"
                 >
-                  <Camera className="w-3.5 h-3.5 text-forest-700" />
-                  <span>{form.photo ? 'Alterar Foto' : 'Adicionar Foto'}</span>
+                  <Upload className="w-3.5 h-3.5 text-forest-700" />
+                  <span>Enviar arquivo</span>
+                </button>
+
+                {cameraMode !== 'none' && (
+                  <button
+                    type="button"
+                    disabled={saving || photoCompressing}
+                    onClick={() => (
+                      cameraMode === 'stream'
+                        ? setCameraOpen(true)
+                        : captureInputRef.current?.click()
+                    )}
+                    className="btn-secondary !py-1.5 !px-2.5 !text-xs flex items-center gap-1.5 font-semibold"
+                  >
+                    <Camera className="w-3.5 h-3.5 text-forest-700" />
+                    <span>Usar câmera</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={saving || photoCompressing}
+                  onClick={() => setQrOpen(true)}
+                  className="btn-secondary !py-1.5 !px-2.5 !text-xs flex items-center gap-1.5 font-semibold"
+                >
+                  <Smartphone className="w-3.5 h-3.5 text-forest-700" />
+                  <span>Capturar pelo celular</span>
                 </button>
 
                 {form.photo && (
@@ -279,6 +332,27 @@ export default function NovoPacienteModal({ isOpen, onClose, onSaveAndAttend }) 
                 <option value="Masculino">Masculino</option>
                 <option value="Outro">Outro</option>
               </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="clinical-label">Profissão / Ocupação</label>
+              <input
+                type="text"
+                maxLength={100}
+                value={form.occupation}
+                onChange={(event) => updateField('occupation', event.target.value)}
+                className="clinical-input font-medium"
+                placeholder="Ex.: Professor(a), Estudante, Autônomo(a)"
+              />
+            </div>
+            <div>
+              <label className="clinical-label">Como conheceu a clínica?</label>
+              <OrigemPacienteSelect
+                value={form.origin}
+                onChange={(value) => updateField('origin', value)}
+                active={isOpen}
+              />
             </div>
           </div>
           <div>
@@ -375,6 +449,18 @@ export default function NovoPacienteModal({ isOpen, onClose, onSaveAndAttend }) 
           </div>
         </div>
       </div>
+      {cameraMode === 'stream' && (
+        <CameraCaptureModal
+          isOpen={cameraOpen}
+          onClose={() => setCameraOpen(false)}
+          onCapture={handleCameraCapture}
+        />
+      )}
+      <QrCodeFotoModal
+        isOpen={qrOpen}
+        onClose={() => setQrOpen(false)}
+        onCapture={handleCameraCapture}
+      />
     </div>
   );
 }

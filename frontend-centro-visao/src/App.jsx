@@ -16,6 +16,7 @@ const FilaEsperaView = lazy(() => import('./components/Agenda/FilaEsperaView'));
 const PacientesView = lazy(() => import('./components/Pacientes/PacientesView'));
 const NovoPacienteModal = lazy(() => import('./components/Pacientes/NovoPacienteModal'));
 const PacienteHistoricoView = lazy(() => import('./components/Pacientes/PacienteHistoricoView'));
+const CapturaFotoMobilePage = lazy(() => import('./components/Pacientes/CapturaFotoMobilePage'));
 const WorkspaceAtendimento = lazy(() => import('./components/Atendimento/WorkspaceAtendimento'));
 const FinanceiroView = lazy(() => import('./components/Financeiro/FinanceiroView'));
 const RelatoriosView = lazy(() => import('./components/Relatorios/RelatoriosView'));
@@ -292,6 +293,7 @@ export default function App() {
     <Suspense fallback={<LoadingScreen />}>
       <Routes>
         <Route path="/login" element={<PublicOnlyRoute><LoginPage /></PublicOnlyRoute>} />
+        <Route path="/captura-foto/:token" element={<CapturaFotoMobilePage />} />
         <Route path="/*" element={<ProtectedApp />} />
       </Routes>
     </Suspense>

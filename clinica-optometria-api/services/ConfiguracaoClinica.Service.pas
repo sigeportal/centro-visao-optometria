@@ -22,9 +22,29 @@ implementation
 
 uses
   System.DateUtils,
+  System.StrUtils,
+  UnitConnection.Model.Interfaces,
   UnitDatabase,
   UnitConstants,
   UnitConfiguracaoClinica.Model;
+
+procedure GarantirCampoConfiguracaoClinica(const ACampo, ATipo: string);
+var
+  LQuery: iQuery;
+begin
+  LQuery := TDatabase.Query;
+  LQuery.Clear;
+  LQuery.Add('SELECT COUNT(*) AS TOTAL FROM RDB$RELATION_FIELDS ');
+  LQuery.Add('WHERE TRIM(RDB$RELATION_NAME) = ''CONFIGURACAO_CLINICA'' ');
+  LQuery.Add('AND TRIM(RDB$FIELD_NAME) = ' + QuotedStr(UpperCase(Trim(ACampo))));
+  LQuery.Open;
+  if LQuery.DataSet.FieldByName('TOTAL').AsInteger = 0 then
+  begin
+    LQuery.Clear;
+    LQuery.Add(Format('ALTER TABLE CONFIGURACAO_CLINICA ADD %s %s', [Trim(ACampo), Trim(ATipo)]));
+    LQuery.ExecSQL;
+  end;
+end;
 
 class function TConfiguracaoClinicaService.Texto(ADados: TJSONObject;
   const ANome: string): string;
@@ -38,10 +58,25 @@ end;
 class procedure TConfiguracaoClinicaService.Inicializar;
 var
   LModel: TModelConfiguracaoClinica;
+  LQuery: iQuery;
 begin
   LModel := TModelConfiguracaoClinica.Create(TDatabase.Connection);
   try
     LModel.CriaTabela;
+  finally
+    LModel.Free;
+  end;
+
+  GarantirCampoConfiguracaoClinica('CFG_IMPRIMIR_SOMENTE_CONTEUDO', 'SMALLINT DEFAULT 1 NOT NULL');
+
+  LQuery := TDatabase.Query;
+  LQuery.Clear;
+  LQuery.Add('UPDATE CONFIGURACAO_CLINICA SET CFG_IMPRIMIR_SOMENTE_CONTEUDO = 1 ');
+  LQuery.Add('WHERE CFG_IMPRIMIR_SOMENTE_CONTEUDO IS NULL');
+  LQuery.ExecSQL;
+
+  LModel := TModelConfiguracaoClinica.Create(TDatabase.Connection);
+  try
     LModel.BuscaDadosTabela(1);
     if LModel.Id <= 0 then
     begin
@@ -50,6 +85,7 @@ begin
       LModel.Endereco := 'R. Severino Araujo 1316';
       LModel.Cidade := 'Fatima do Sul';
       LModel.Estado := 'MS';
+      LModel.ImprimirSomenteConteudo := 1;
       LModel.AtualizadoEm := TConstants.AgoraClinica;
       LModel.SalvaNoBanco(1);
     end;
@@ -74,6 +110,7 @@ begin
     Result.AddPair('cidade', LModel.Cidade);
     Result.AddPair('estado', LModel.Estado);
     Result.AddPair('cep', LModel.Cep);
+    Result.AddPair('imprimir_somente_conteudo', TJSONBool.Create(LModel.ImprimirSomenteConteudo <> 0));
     Result.AddPair('atualizado_por', TJSONNumber.Create(LModel.AtualizadoPor));
     if LModel.AtualizadoEm > 0 then
       Result.AddPair('atualizado_em', DateToISO8601(LModel.AtualizadoEm, False))
@@ -88,6 +125,7 @@ class function TConfiguracaoClinicaService.Atualizar(AUsuarioId: Integer;
   ADados: TJSONObject): TJSONObject;
 var
   LModel: TModelConfiguracaoClinica;
+  LImprimirSomenteConteudo: TJSONValue;
 begin
   if not Assigned(ADados) then
     raise EConfiguracaoClinicaValidacao.Create('Payload invalido');
@@ -106,6 +144,14 @@ begin
     LModel.Cidade := Texto(ADados, 'cidade');
     LModel.Estado := UpperCase(Texto(ADados, 'estado'));
     LModel.Cep := Texto(ADados, 'cep');
+    LImprimirSomenteConteudo := ADados.GetValue('imprimir_somente_conteudo');
+    if Assigned(LImprimirSomenteConteudo) then
+    begin
+      if SameText(LImprimirSomenteConteudo.Value, 'true') or (LImprimirSomenteConteudo.Value = '1') then
+        LModel.ImprimirSomenteConteudo := 1
+      else
+        LModel.ImprimirSomenteConteudo := 0;
+    end;
     LModel.AtualizadoPor := AUsuarioId;
     LModel.AtualizadoEm := TConstants.AgoraClinica;
     LModel.SalvaNoBanco(1);

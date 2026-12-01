@@ -5,6 +5,7 @@ import {
   CheckCircle2, 
   SlidersHorizontal, 
   FileSpreadsheet,
+  Megaphone,
   ShieldCheck,
   Briefcase as BriefcaseBusiness,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import DadosClinicaTab from './components/DadosClinicaTab';
 import ProcedimentosPrecosTab from './components/ProcedimentosPrecosTab';
 import UsuariosPermissoesTab from './components/UsuariosPermissoesTab';
 import FuncionariosTab from './components/FuncionariosTab';
+import OrigensPacienteTab from './components/OrigensPacienteTab';
 import ToastNotification from '../Common/ToastNotification';
 
 export default function ConfiguracoesView() {
@@ -28,7 +30,7 @@ export default function ConfiguracoesView() {
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   // Clinic info state
-  const [clinicData, setClinicData] = useState({ name: '', cnpj: '', phone: '', address: '', city: '', state: '', cep: '' });
+  const [clinicData, setClinicData] = useState({ name: '', cnpj: '', phone: '', address: '', city: '', state: '', cep: '', printOnlyContent: true });
   const [clinicLoading, setClinicLoading] = useState(false);
   const [clinicSaving, setClinicSaving] = useState(false);
   const [clinicError, setClinicError] = useState('');
@@ -58,6 +60,7 @@ export default function ConfiguracoesView() {
       .then((data) => setClinicData({
         name: data.nome || '', cnpj: data.cnpj || '', phone: data.telefone || '',
         address: data.endereco || '', city: data.cidade || '', state: data.estado || '', cep: data.cep || '',
+        printOnlyContent: data?.imprimir_somente_conteudo !== undefined ? Boolean(data.imprimir_somente_conteudo) : true,
       }))
       .catch((error) => {
         if (error?.code !== 'ERR_CANCELED') setClinicError(error?.response?.data?.error?.message || error?.message || 'Não foi possível carregar os dados da clínica.');
@@ -73,10 +76,12 @@ export default function ConfiguracoesView() {
       const data = await atualizarDadosClinica({
         nome: clinicData.name, cnpj: clinicData.cnpj, telefone: clinicData.phone,
         endereco: clinicData.address, cidade: clinicData.city, estado: clinicData.state, cep: clinicData.cep,
+        imprimir_somente_conteudo: clinicData.printOnlyContent !== false,
       });
       setClinicData({
         name: data.nome || '', cnpj: data.cnpj || '', phone: data.telefone || '',
         address: data.endereco || '', city: data.cidade || '', state: data.estado || '', cep: data.cep || '',
+        printOnlyContent: data?.imprimir_somente_conteudo !== undefined ? Boolean(data.imprimir_somente_conteudo) : true,
       });
       triggerSuccessToast();
     } catch (error) {
@@ -90,6 +95,7 @@ export default function ConfiguracoesView() {
     { id: 'fichaClinica', label: 'Ficha Clínica', icon: FileSpreadsheet },
     ...(canAdminister ? [
       { id: 'parcerias', label: 'Parcerias', icon: Building2 },
+      { id: 'origensPaciente', label: 'Como Conheceu', icon: Megaphone },
       { id: 'clinica', label: 'Dados da Clínica', icon: SlidersHorizontal },
       { id: 'precos', label: 'Procedimentos & Preços', icon: DollarSign },
       { id: 'funcionarios', label: 'Funcionários', icon: BriefcaseBusiness },
@@ -149,6 +155,10 @@ export default function ConfiguracoesView() {
 
       {activeSubTab === 'parcerias' && (
         <ParceriasTab onShowSuccess={triggerSuccessToast} />
+      )}
+
+      {activeSubTab === 'origensPaciente' && (
+        <OrigensPacienteTab onShowSuccess={triggerSuccessToast} />
       )}
 
       {activeSubTab === 'clinica' && (

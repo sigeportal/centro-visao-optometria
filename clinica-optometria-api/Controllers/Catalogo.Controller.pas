@@ -19,6 +19,11 @@ type
     class procedure CriarProcedimento(Req: THorseRequest; Res: THorseResponse; Next: TProc);
     class procedure AtualizarProcedimento(Req: THorseRequest; Res: THorseResponse; Next: TProc);
     class procedure AtualizarProcedimentoAtivo(Req: THorseRequest; Res: THorseResponse; Next: TProc);
+    class procedure ListarOrigensPaciente(Req: THorseRequest; Res: THorseResponse; Next: TProc);
+    class procedure ObterOrigemPaciente(Req: THorseRequest; Res: THorseResponse; Next: TProc);
+    class procedure CriarOrigemPaciente(Req: THorseRequest; Res: THorseResponse; Next: TProc);
+    class procedure AtualizarOrigemPaciente(Req: THorseRequest; Res: THorseResponse; Next: TProc);
+    class procedure AtualizarOrigemPacienteAtivo(Req: THorseRequest; Res: THorseResponse; Next: TProc);
   end;
 
   TParceriaRequest = class
@@ -53,6 +58,13 @@ type
     property ativo: Boolean read FAtivo write FAtivo;
   end;
 
+  TOrigemPacienteRequest = class
+  private
+    FNome: string;
+  published
+    property nome: string read FNome write FNome;
+  end;
+
 implementation
 
 uses
@@ -64,6 +76,7 @@ uses
   Autorizacao.Service,
   Parceria.Service,
   Procedimento.Service,
+  OrigemPaciente.Service,
   Correlation.Middleware,
   Response.Utils,
   Logger.Utils;
@@ -99,9 +112,9 @@ procedure EnviarErro(Req: THorseRequest; Res: THorseResponse; E: Exception; cons
 var
   LCorrelationId: string;
 begin
-  if (E is EParceriaNaoEncontrada) or (E is EProcedimentoNaoEncontrado) then
+  if (E is EParceriaNaoEncontrada) or (E is EProcedimentoNaoEncontrado) or (E is EOrigemPacienteNaoEncontrada) then
     Res.Send<TJSONObject>(TResponseUtils.NotFound(E.Message)).Status(THTTPStatus.NotFound)
-  else if (E is EParceriaValidacao) or (E is EProcedimentoValidacao) then
+  else if (E is EParceriaValidacao) or (E is EProcedimentoValidacao) or (E is EOrigemPacienteValidacao) then
     Res.Send<TJSONObject>(TResponseUtils.Error(E.Message, 422))
       .Status(THTTPStatus.UnprocessableEntity)
   else
@@ -136,6 +149,17 @@ begin
     AutorizarRota(PERM_ADMINISTRAR, AtualizarProcedimento));
   THorse.Group.Prefix('/v1/configuracoes/procedimentos').Patch('/:id/ativo',
     AutorizarRota(PERM_ADMINISTRAR, AtualizarProcedimentoAtivo));
+
+  THorse.Group.Prefix('/v1/configuracoes/origens-paciente').Get('',
+    AutorizarRota(PERM_ADMINISTRAR, ListarOrigensPaciente));
+  THorse.Group.Prefix('/v1/configuracoes/origens-paciente').Get('/:id',
+    AutorizarRota(PERM_ADMINISTRAR, ObterOrigemPaciente));
+  THorse.Group.Prefix('/v1/configuracoes/origens-paciente').Post('',
+    AutorizarRota(PERM_ADMINISTRAR, CriarOrigemPaciente));
+  THorse.Group.Prefix('/v1/configuracoes/origens-paciente').Put('/:id',
+    AutorizarRota(PERM_ADMINISTRAR, AtualizarOrigemPaciente));
+  THorse.Group.Prefix('/v1/configuracoes/origens-paciente').Patch('/:id/ativo',
+    AutorizarRota(PERM_ADMINISTRAR, AtualizarOrigemPacienteAtivo));
 end;
 
 class procedure TCatalogoController.ListarParcerias(Req: THorseRequest;
@@ -234,6 +258,54 @@ begin
   except on E: Exception do EnviarErro(Req, Res, E, 'CatalogoController.AtualizarProcedimentoAtivo'); end;
 end;
 
+class procedure TCatalogoController.ListarOrigensPaciente(Req: THorseRequest;
+  Res: THorseResponse; Next: TProc);
+begin
+  try
+    Res.Send<TJSONObject>(TResponseUtils.Success('Opcoes listadas com sucesso',
+      TOrigemPacienteService.Listar(QueryParam(Req, 'busca'), QueryParam(Req, 'status'))))
+      .Status(THTTPStatus.OK);
+  except on E: Exception do EnviarErro(Req, Res, E, 'CatalogoController.ListarOrigensPaciente'); end;
+end;
+
+class procedure TCatalogoController.ObterOrigemPaciente(Req: THorseRequest;
+  Res: THorseResponse; Next: TProc);
+begin
+  try
+    Res.Send<TJSONObject>(TResponseUtils.Success('Opcao encontrada',
+      TOrigemPacienteService.ObterPorId(ParamId(Req)))).Status(THTTPStatus.OK);
+  except on E: Exception do EnviarErro(Req, Res, E, 'CatalogoController.ObterOrigemPaciente'); end;
+end;
+
+class procedure TCatalogoController.CriarOrigemPaciente(Req: THorseRequest;
+  Res: THorseResponse; Next: TProc);
+begin
+  try
+    Res.Send<TJSONObject>(TResponseUtils.Success('Opcao criada com sucesso',
+      TOrigemPacienteService.Criar(TResponseUtils.BodyAsJSONObject(Req)))).Status(THTTPStatus.Created);
+  except on E: Exception do EnviarErro(Req, Res, E, 'CatalogoController.CriarOrigemPaciente'); end;
+end;
+
+class procedure TCatalogoController.AtualizarOrigemPaciente(Req: THorseRequest;
+  Res: THorseResponse; Next: TProc);
+begin
+  try
+    Res.Send<TJSONObject>(TResponseUtils.Success('Opcao atualizada com sucesso',
+      TOrigemPacienteService.Atualizar(ParamId(Req), TResponseUtils.BodyAsJSONObject(Req))))
+      .Status(THTTPStatus.OK);
+  except on E: Exception do EnviarErro(Req, Res, E, 'CatalogoController.AtualizarOrigemPaciente'); end;
+end;
+
+class procedure TCatalogoController.AtualizarOrigemPacienteAtivo(Req: THorseRequest;
+  Res: THorseResponse; Next: TProc);
+begin
+  try
+    Res.Send<TJSONObject>(TResponseUtils.Success('Status da opcao atualizado',
+      TOrigemPacienteService.DefinirAtivo(ParamId(Req), AtivoDoBody(Req))))
+      .Status(THTTPStatus.OK);
+  except on E: Exception do EnviarErro(Req, Res, E, 'CatalogoController.AtualizarOrigemPacienteAtivo'); end;
+end;
+
 initialization
   Swagger
     .BasePath('v1')
@@ -251,6 +323,14 @@ initialization
       .POST('Criar procedimento', 'Cria um procedimento ativo')
         .AddParamBody('Procedimento', 'Dados do procedimento').Required(True)
           .Schema(TProcedimentoRequest).&End
+      .&End
+    .&End
+    .Path('configuracoes/origens-paciente')
+      .Tag('Configuracoes')
+      .GET('Listar opcoes de como conheceu a clinica', 'Lista opcoes cadastradas').&End
+      .POST('Criar opcao de como conheceu a clinica', 'Cria uma nova opcao ativa')
+        .AddParamBody('OrigemPaciente', 'Nome da opcao').Required(True)
+          .Schema(TOrigemPacienteRequest).&End
       .&End
     .&End;
 

@@ -22,18 +22,21 @@ uses
   Autorizacao.Controller,
   Funcionario.Controller,
   Catalogo.Controller,
+  CapturaFoto.Controller,
   Paciente.Service,
   Agenda.Service,
   Atendimento.Service,
   Funcionario.Service,
   Parceria.Service,
   Procedimento.Service,
+  OrigemPaciente.Service,
   Autorizacao.Service,
   FichaClinica.Service,
   FichaClinicaDados.Service,
   ConfiguracaoClinica.Service,
   ConfiguracaoClinica.Controller,
   Consulta.Service,
+  CapturaFoto.Service,
   Auditoria.Service,
   Auth.Middleware, 
   Auth.Controller;
@@ -55,10 +58,12 @@ begin
   TFuncionarioService.Inicializar;
   TParceriaService.Inicializar;
   TProcedimentoService.Inicializar;
+  TOrigemPacienteService.Inicializar;
   TFichaClinicaService.Inicializar;
   TFichaClinicaDadosService.Inicializar;
   TConfiguracaoClinicaService.Inicializar;
   TPacienteService.Inicializar;
+  TCapturaFotoService.Inicializar;
   TAgendaService.Inicializar;
   TAtendimentoService.Inicializar;
   TConsultaService.Inicializar;
@@ -75,6 +80,7 @@ begin
   TFuncionarioController.Registrar;
   TCatalogoController.Registrar;
   TPacienteController.Registrar;
+  TCapturaFotoController.Registrar;
   TAgendaController.Registrar;
   TConsultaController.Registrar;
   TFichaClinicaController.Registrar;
