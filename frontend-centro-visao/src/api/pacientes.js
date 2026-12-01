@@ -1,7 +1,7 @@
 import api from './axios';
 
-export async function listarPacientes({ busca = '', page = 1, limit = 10 } = {}, options = {}) {
-  const params = { page, limit };
+export async function listarPacientes({ busca = '', page = 1, limit = 10, status = 'ativos' } = {}, options = {}) {
+  const params = { page, limit, status };
   if (busca.trim()) params.busca = busca.trim();
 
   const response = await api.get('/v1/pacientes', {
@@ -11,12 +11,21 @@ export async function listarPacientes({ busca = '', page = 1, limit = 10 } = {},
   const data = response.data?.data;
 
   if (Array.isArray(data)) {
-    return { items: data, total: data.length, page, limit };
+    return {
+      items: data,
+      total: data.length,
+      totalAtivos: data.length,
+      totalInativos: 0,
+      page,
+      limit,
+    };
   }
 
   return {
     items: Array.isArray(data?.items) ? data.items : [],
     total: Number(data?.total || 0),
+    totalAtivos: Number(data?.total_ativos ?? 0),
+    totalInativos: Number(data?.total_inativos ?? 0),
     page: Number(data?.page || page),
     limit: Number(data?.limit || limit),
   };
@@ -54,5 +63,10 @@ export async function criarPaciente(payload) {
 
 export async function atualizarPaciente(id, payload) {
   const response = await api.put(`/v1/pacientes/${id}`, payload);
+  return response.data?.data;
+}
+
+export async function atualizarStatusPaciente(id, ativo) {
+  const response = await api.patch(`/v1/pacientes/${id}/ativo`, { ativo: Boolean(ativo) });
   return response.data?.data;
 }

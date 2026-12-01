@@ -12,10 +12,15 @@ import {
   Loader2,
   ClipboardList,
   Files,
+  UserCheck,
+  UserX,
 } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { formatCPF, formatPhone } from '../../utils/formatters';
-import { atualizarPaciente, obterPaciente } from '../../api/pacientes';
+import { atualizarPaciente, atualizarStatusPaciente, obterPaciente } from '../../api/pacientes';
+import { useAuth } from '../../context/AuthContext';
+import { PERMISSIONS } from '../../constants/permissions';
+import ConfirmarStatusPacienteModal from './components/ConfirmarStatusPacienteModal';
 import {
   criarAgendamento,
   listarProfissionais,
@@ -56,6 +61,8 @@ export default function PacienteHistoricoView({
   onSavePatient 
 }) {
   const { patientId } = useParams();
+  const { can } = useAuth();
+  const canEditPatient = can(PERMISSIONS.PATIENT_EDIT);
   const [patient, setPatient] = useState(initialPatient?.id === patientId ? initialPatient : null);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [isEditing, setIsEditing] = useState(false);
@@ -63,6 +70,8 @@ export default function PacienteHistoricoView({
   const [loadingPatient, setLoadingPatient] = useState(true);
   const [patientError, setPatientError] = useState('');
   const [patientPhotoError, setPatientPhotoError] = useState(false);
+  const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [togglingStatus, setTogglingStatus] = useState(false);
 
   useEffect(() => {
     setPatientPhotoError(false);
@@ -177,6 +186,28 @@ export default function PacienteHistoricoView({
     }
   };
 
+  const handleConfirmToggleStatus = async () => {
+    if (!patient || togglingStatus) return;
+    const nextActive = !patient.active;
+    setTogglingStatus(true);
+    try {
+      await atualizarStatusPaciente(patient.id, nextActive);
+      const updatedPatient = { ...patient, active: nextActive };
+      setPatient(updatedPatient);
+      onSavePatient?.(updatedPatient, { silent: true });
+      setStatusModalOpen(false);
+      showToast(
+        nextActive
+          ? `Paciente "${patient.name}" reativado com sucesso!`
+          : `Paciente "${patient.name}" inativado e movido para Pacientes Inativos.`,
+      );
+    } catch (error) {
+      showToast(error?.response?.data?.error?.message || error?.message || 'Não foi possível alterar o status do paciente.', 'error');
+    } finally {
+      setTogglingStatus(false);
+    }
+  };
+
   const navTabs = [
     { id: 'pessoais', label: 'Dados Pessoais', icon: User },
     { id: 'anamnese', label: 'Anamnese', icon: ClipboardList },
@@ -245,6 +276,11 @@ export default function PacienteHistoricoView({
               <h2 className="text-base font-bold text-slate-900 tracking-tight">
                 {patient?.name || 'Paciente'}
               </h2>
+              {!patient?.active && (
+                <span className="text-[10.5px] bg-amber-50 text-amber-800 px-2.5 py-0.5 rounded-md border border-amber-200 font-bold uppercase tracking-wide">
+                  Inativo
+                </span>
+              )}
               <span className="font-mono text-[10.5px] bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-md border border-slate-200 font-bold">
                 CPF: {formatCPF(patient?.cpf) || 'Não informado'}
               </span>
@@ -269,15 +305,54 @@ export default function PacienteHistoricoView({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsAppointmentModalOpen(true)}
-          className="h-10 btn-primary px-4 self-start md:self-auto"
-        >
-          <Calendar className="w-4 h-4" aria-hidden="true" />
-          <span>Novo Agendamento</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          {canEditPatient && (
+            <button
+              type="button"
+              onClick={() => setStatusModalOpen(true)}
+              className={patient?.active
+                ? 'h-10 btn-secondary px-3.5 text-amber-800 hover:text-amber-900 hover:bg-amber-50 border-amber-200/80'
+                : 'h-10 btn-secondary px-3.5 text-emerald-800 hover:text-emerald-900 hover:bg-emerald-50 border-emerald-200/80'
+              }
+              title={patient?.active ? 'Inativar paciente' : 'Reativar paciente'}
+            >
+              {patient?.active ? <UserX className="w-4 h-4 text-amber-700" aria-hidden="true" /> : <UserCheck className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
+              <span>{patient?.active ? 'Inativar' : 'Reativar'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={!patient?.active}
+            onClick={() => setIsAppointmentModalOpen(true)}
+            title={!patient?.active ? 'Reative o cadastro do paciente para realizar um novo agendamento' : 'Novo Agendamento'}
+            className="h-10 btn-primary px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Calendar className="w-4 h-4" aria-hidden="true" />
+            <span>Novo Agendamento</span>
+          </button>
+        </div>
       </div>
+
+      {!patient?.active && (
+        <div className="bg-amber-50 border border-amber-200/90 rounded-2xl p-3.5 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-hairline">
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+            <span>
+              Este paciente está <strong>inativo</strong> e não aparece na listagem de pacientes ativos. Novos agendamentos e atendimentos estão bloqueados até a reativação.
+            </span>
+          </div>
+          {canEditPatient && (
+            <button
+              type="button"
+              onClick={() => setStatusModalOpen(true)}
+              className="btn-secondary py-1.5 px-3 text-xs text-emerald-800 border-emerald-200 hover:bg-emerald-50 self-start sm:self-auto shrink-0"
+            >
+              <UserCheck className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Reativar agora</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Sub Tabs Navigation */}
       <div className="clinical-panel p-1 flex space-x-1 overflow-x-auto">
@@ -362,6 +437,15 @@ export default function PacienteHistoricoView({
           onSave={handleSaveAppointment}
         />
       )}
+
+      <ConfirmarStatusPacienteModal
+        isOpen={statusModalOpen}
+        patient={patient}
+        nextActive={!patient?.active}
+        loading={togglingStatus}
+        onClose={() => !togglingStatus && setStatusModalOpen(false)}
+        onConfirm={handleConfirmToggleStatus}
+      />
 
     </div>
   );

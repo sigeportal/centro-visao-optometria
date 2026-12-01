@@ -17,10 +17,11 @@ type
     function DataISO(const AValor: string): TDateTime;
   public
     class procedure Inicializar;
-    function Listar(const ABusca: string; APage, ALimit: Integer): TJSONObject;
+    function Listar(const ABusca: string; APage, ALimit: Integer; const AStatus: string = 'ativos'): TJSONObject;
     function ObterPorId(AId: Integer): TJSONObject;
     function Criar(AData: TJSONObject): Integer;
     function Atualizar(AId: Integer; AData: TJSONObject): Boolean;
+    function DefinirAtivo(AId: Integer; AAtivo: Boolean): TJSONObject;
     function Excluir(AId: Integer): Boolean;
     function ListarAnamneses(APacienteId: Integer): TJSONArray;
     function ListarConsultas(APacienteId: Integer): TJSONArray;
@@ -214,7 +215,7 @@ begin
   end;
 end;
 
-function TPacienteService.Listar(const ABusca: string; APage, ALimit: Integer): TJSONObject;
+function TPacienteService.Listar(const ABusca: string; APage, ALimit: Integer; const AStatus: string): TJSONObject;
 var
   LIndiceConexao: Integer;
   LConn: TFDConnection;
@@ -223,8 +224,12 @@ var
   LItem: TJSONObject;
   LFoto: string;
   LBusca: string;
+  LStatus: string;
+  LCondicaoStatus: string;
   LOffset: Integer;
   LTotal: Integer;
+  LTotalAtivos: Integer;
+  LTotalInativos: Integer;
   I: Integer;
 begin
   if APage < 1 then
@@ -234,9 +239,19 @@ begin
   if ALimit > 100 then
     ALimit := 100;
 
+  LStatus := LowerCase(Trim(AStatus));
+  if (LStatus = 'inativos') or (LStatus = 'inativo') or (LStatus = '0') or (LStatus = 'false') then
+    LCondicaoStatus := 'COALESCE(PAC_ATIVO, 1) = 0'
+  else if (LStatus = 'todos') or (LStatus = 'all') then
+    LCondicaoStatus := '1 = 1'
+  else
+    LCondicaoStatus := 'COALESCE(PAC_ATIVO, 1) = 1';
+
   LBusca := '%' + UpperCase(Trim(ABusca)) + '%';
   LOffset := (APage - 1) * ALimit;
   LTotal := 0;
+  LTotalAtivos := 0;
+  LTotalInativos := 0;
 
   LIndiceConexao := TDatabase.Connection.Connected;
   try
@@ -245,8 +260,18 @@ begin
     try
       LQuery.Connection := LConn;
       LQuery.SQL.Text :=
+        'SELECT ' +
+        'COALESCE(SUM(CASE WHEN COALESCE(PAC_ATIVO, 1) = 1 THEN 1 ELSE 0 END), 0) AS TOTAL_ATIVOS, ' +
+        'COALESCE(SUM(CASE WHEN COALESCE(PAC_ATIVO, 1) = 0 THEN 1 ELSE 0 END), 0) AS TOTAL_INATIVOS ' +
+        'FROM PACIENTES';
+      LQuery.Open;
+      LTotalAtivos := LQuery.FieldByName('TOTAL_ATIVOS').AsInteger;
+      LTotalInativos := LQuery.FieldByName('TOTAL_INATIVOS').AsInteger;
+
+      LQuery.Close;
+      LQuery.SQL.Text :=
         'SELECT COUNT(*) AS TOTAL FROM PACIENTES ' +
-        'WHERE COALESCE(PAC_ATIVO, 1) = 1 ' +
+        'WHERE ' + LCondicaoStatus + ' ' +
         'AND (:BUSCA_VAZIA = 1 OR UPPER(PAC_NOME) LIKE :BUSCA ' +
         'OR UPPER(PAC_CPF) LIKE :BUSCA OR UPPER(PAC_CIDADE) LIKE :BUSCA)';
       LQuery.ParamByName('BUSCA_VAZIA').AsInteger := IfThen(Trim(ABusca) = '', 1, 0);
@@ -257,9 +282,9 @@ begin
       LQuery.Close;
       LQuery.SQL.Text :=
         Format('SELECT FIRST %d SKIP %d PAC_ID AS ID, PAC_NOME AS NOME, PAC_CPF AS CPF, ', [ALimit, LOffset]) +
-        'PAC_CIDADE AS CIDADE, PAC_DATA_NASCIMENTO AS DATA_NASCIMENTO, PAC_CELULAR AS CELULAR, ' +
+        'PAC_CIDADE AS CIDADE, PAC_ESTADO AS ESTADO, PAC_DATA_NASCIMENTO AS DATA_NASCIMENTO, PAC_CELULAR AS CELULAR, ' +
         'PAC_EMAIL AS EMAIL, PAC_FOTO AS FOTO, PAC_ATIVO AS ATIVO FROM PACIENTES ' +
-        'WHERE COALESCE(PAC_ATIVO, 1) = 1 ' +
+        'WHERE ' + LCondicaoStatus + ' ' +
         'AND (:BUSCA_VAZIA = 1 OR UPPER(PAC_NOME) LIKE :BUSCA ' +
         'OR UPPER(PAC_CPF) LIKE :BUSCA OR UPPER(PAC_CIDADE) LIKE :BUSCA) ' +
         'ORDER BY PAC_NOME';
@@ -285,6 +310,8 @@ begin
   Result := TJSONObject.Create;
   Result.AddPair('items', LItems);
   Result.AddPair('total', TJSONNumber.Create(LTotal));
+  Result.AddPair('total_ativos', TJSONNumber.Create(LTotalAtivos));
+  Result.AddPair('total_inativos', TJSONNumber.Create(LTotalInativos));
   Result.AddPair('page', TJSONNumber.Create(APage));
   Result.AddPair('limit', TJSONNumber.Create(ALimit));
 end;
@@ -374,6 +401,31 @@ begin
     AplicarDados(LPaciente, AData, True);
     LPaciente.SalvaNoBanco(1);
     Result := True;
+  finally
+    LPaciente.Free;
+  end;
+end;
+
+function TPacienteService.DefinirAtivo(AId: Integer; AAtivo: Boolean): TJSONObject;
+var
+  LPaciente: TModelPaciente;
+begin
+  Result := nil;
+  if AId <= 0 then
+    Exit;
+
+  LPaciente := TModelPaciente.Create(TDatabase.Connection);
+  try
+    LPaciente.BuscaDadosTabela(AId);
+    if LPaciente.Id <= 0 then
+      Exit;
+
+    LPaciente.Ativo := IfThen(AAtivo, 1, 0);
+    LPaciente.SalvaNoBanco(1);
+
+    Result := TJSONObject.Create;
+    Result.AddPair('id', TJSONNumber.Create(LPaciente.Id));
+    Result.AddPair('ativo', TJSONNumber.Create(LPaciente.Ativo));
   finally
     LPaciente.Free;
   end;
