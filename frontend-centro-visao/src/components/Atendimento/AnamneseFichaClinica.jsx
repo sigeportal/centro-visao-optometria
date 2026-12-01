@@ -144,6 +144,73 @@ function clearClinicalData(value) {
   return '';
 }
 
+function hasFilledValue(value, ignoredDefaults = null) {
+  if (value === null || value === undefined || value === false) return false;
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return true;
+  if (typeof value === 'string') {
+    const plain = value
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .trim();
+    return plain.length > 0;
+  }
+  if (Array.isArray(value)) {
+    return value.some((item) => hasFilledValue(item));
+  }
+  if (typeof value === 'object') {
+    return Object.entries(value).some(([key, item]) => {
+      if (ignoredDefaults && Object.prototype.hasOwnProperty.call(ignoredDefaults, key)) {
+        const defaultVal = ignoredDefaults[key];
+        if (Array.isArray(defaultVal) ? defaultVal.includes(item) : item === defaultVal) {
+          return false;
+        }
+      }
+      return hasFilledValue(item);
+    });
+  }
+  return false;
+}
+
+function isClinicalSectionFilled(sectionId, anamneseData, lastPrescriptionExtra) {
+  if (!anamneseData) return false;
+  switch (sectionId) {
+    case 'anamnese':
+      return hasFilledValue({
+        motivoPrincipal: anamneseData.motivoPrincipal,
+        dataUltimoExame: anamneseData.dataUltimoExame,
+        observacoesGerais: anamneseData.observacoesGerais,
+        sintomas: anamneseData.sintomas,
+        doencasOculares: anamneseData.doencasOculares,
+        doencasSistemicas: anamneseData.doencasSistemicas,
+        medicamentos: anamneseData.medicamentos,
+        outrosSintomas: anamneseData.outrosSintomas,
+        outrasDoencasOculares: anamneseData.outrasDoencasOculares,
+        outrasDoencasSistemicas: anamneseData.outrasDoencasSistemicas,
+        outrosMedicamentos: anamneseData.outrosMedicamentos,
+        usoOculos: anamneseData.usoOculos,
+        usoLentes: anamneseData.usoLentes,
+        cefaleia: anamneseData.cefaleia,
+        cefaleiaLocalOutro: anamneseData.cefaleiaLocalOutro,
+        cefaleiaFrequenciaOutro: anamneseData.cefaleiaFrequenciaOutro,
+        antecedentes: anamneseData.antecedentes,
+        antecedentesOutros: anamneseData.antecedentesOutros,
+        observacoesAnamnese: anamneseData.observacoesAnamnese,
+      });
+    case 'prescricaoUltimoExame':
+      return hasFilledValue(anamneseData.ultimoExame, { modo: ['longe', 'longe_perto'] })
+        || hasFilledValue(lastPrescriptionExtra);
+    case 'acuidadeVisual':
+      return hasFilledValue(anamneseData.acuidade);
+    case 'amplitudeAcomodacao':
+      return hasFilledValue(anamneseData.amplitudeAcomodacao, { metodo: 'Sheard 40 cm' });
+    case 'flexibilidadeAcomodacao':
+      return hasFilledValue(anamneseData.flexibilidadeAcomodacao, { tecnica: 'Flipper 40 cm' });
+    default:
+      return hasFilledValue(anamneseData[sectionId]);
+  }
+}
+
 function splitStoredValues(value) {
   if (Array.isArray(value)) return value.filter(Boolean);
   const text = String(value || '').trim();
@@ -4424,34 +4491,52 @@ export default function AnamneseFichaClinica({ patient, consultation, disabled =
             .filter((sec) => isSectionEnabled(sec.id))
             .map((sec, index) => {
               const isOpened = Boolean(openSections[sec.id]);
+              const isFilled = isClinicalSectionFilled(sec.id, anamneseData, lastPrescriptionExtra);
               return (
                 <div
                   key={sec.id}
                   data-clinical-section={sec.id}
-                  className="border border-slate-200/90 rounded-2xl bg-white shadow-hairline overflow-hidden transition-all"
+                  className={`border rounded-2xl bg-white shadow-hairline overflow-hidden transition-all ${
+                    isFilled ? 'border-emerald-300/90' : 'border-slate-200/90'
+                  }`}
                 >
                   <button
                     type="button"
                     onClick={() => toggleSection(sec.id)}
-                    className="w-full p-3.5 sm:p-4 flex items-center justify-between bg-slate-50/80 hover:bg-forest-50/20 text-left transition-colors font-bold text-xs uppercase text-slate-900 border-b border-slate-100"
+                    className={`w-full p-3.5 sm:p-4 flex items-center justify-between text-left transition-colors font-bold text-xs uppercase text-slate-900 border-b ${
+                      isFilled
+                        ? 'bg-emerald-50/50 hover:bg-emerald-50/80 border-emerald-100'
+                        : 'bg-slate-50/80 hover:bg-forest-50/20 border-slate-100'
+                    }`}
                   >
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center space-x-2 min-w-0">
                       {isOpened ? (
-                        <ChevronDown className="w-4 h-4 text-forest-700" />
+                        <ChevronDown className="w-4 h-4 text-forest-700 shrink-0" />
                       ) : (
-                        <ChevronRight className="w-4 h-4 text-slate-400" />
+                        <ChevronRight className={`w-4 h-4 shrink-0 ${isFilled ? 'text-emerald-700' : 'text-slate-400'}`} />
                       )}
-                      <span>{index + 1}. {sec.title}</span>
+                      <span className="truncate">{index + 1}. {sec.title}</span>
                     </div>
-                    {isOpened ? (
-                      <span className="text-[10px] font-bold text-forest-800 bg-forest-50 px-2 py-0.5 rounded-md border border-forest-200/80 uppercase">
-                        Aberto
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-bold text-slate-500 uppercase">
-                        Abrir
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2 shrink-0 ml-2">
+                      {isFilled && (
+                        <span
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-100/90 px-2 py-0.5 rounded-full border border-emerald-200/90 normal-case"
+                          title="Esta seção possui informações preenchidas"
+                        >
+                          <Check className="w-3 h-3 text-emerald-700" />
+                          <span>Preenchida</span>
+                        </span>
+                      )}
+                      {isOpened ? (
+                        <span className="text-[10px] font-bold text-forest-800 bg-forest-50 px-2 py-0.5 rounded-md border border-forest-200/80 uppercase">
+                          Aberto
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold text-slate-500 uppercase">
+                          Abrir
+                        </span>
+                      )}
+                    </div>
                   </button>
 
                   {isOpened && renderSectionContent(sec.id)}
