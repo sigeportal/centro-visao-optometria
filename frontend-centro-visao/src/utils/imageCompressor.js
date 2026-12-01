@@ -162,8 +162,8 @@ export function resolvePhotoUrl(photoPath) {
   ) {
     return trimmed;
   }
-  const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:9000';
+  const apiBase = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '' : 'http://localhost:9000');
   const cleanBase = apiBase.endsWith('/') ? apiBase.slice(0, -1) : apiBase;
   const cleanPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
-  return `${cleanBase}${cleanPath}`;
+  return cleanBase ? `${cleanBase}${cleanPath}` : cleanPath;
 }

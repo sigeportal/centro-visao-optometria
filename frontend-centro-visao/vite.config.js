@@ -9,6 +9,12 @@ export default defineConfig({
     open: true,
     allowedHosts: true,
     cors: true,
+    proxy: {
+      '/v1': {
+        target: 'http://127.0.0.1:9000',
+        changeOrigin: true,
+      },
+    },
   },
   preview: {
     host: true,

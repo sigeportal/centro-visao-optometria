@@ -8,6 +8,7 @@ uses
   System.StrUtils,
   System.JSON;
 
+function RotaCapturaFotoPublica(const AMethod, APath: string): Boolean;
 procedure MiddlewareAuth(Req: THorseRequest; Res: THorseResponse; Next: TNextProc);
 
 implementation
@@ -31,6 +32,16 @@ begin
     Result := Trim(Copy(LHeader, 8, MaxInt));
 end;
 
+function RotaCapturaFotoPublica(const AMethod, APath: string): Boolean;
+const
+  PREFIXO_CAPTURA_PUBLICA = '/v1/captura-foto/';
+begin
+  Result :=
+    (SameText(AMethod, 'GET') or SameText(AMethod, 'POST')) and
+    APath.StartsWith(PREFIXO_CAPTURA_PUBLICA) and
+    (Length(APath) > Length(PREFIXO_CAPTURA_PUBLICA));
+end;
+
 procedure MiddlewareAuth(Req: THorseRequest; Res: THorseResponse; Next: TNextProc);
 var
   LPath: string;
@@ -41,6 +52,7 @@ begin
   if (TConstants.EnableSwagger and LPath.StartsWith('/swagger')) or
      LPath.StartsWith('/v1/auth/login') or
      LPath.StartsWith('/health') or
+     RotaCapturaFotoPublica(Req.RawWebRequest.Method, LPath) or
      (SameText(Req.RawWebRequest.Method, 'GET') and
        (LPath.StartsWith('/v1/usuarios/') or LPath.StartsWith('/v1/auth/usuarios/') or LPath.StartsWith('/v1/pacientes/')) and
        LPath.EndsWith('/foto')) then
