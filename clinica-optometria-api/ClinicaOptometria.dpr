@@ -103,12 +103,12 @@ begin
     .SetLogFormat('${request_clientip} [${time}] ${request_method} ${request_path_info} -> ${response_status}');
   THorseLoggerManager.RegisterProvider(THorseLoggerProviderConsole.New(LLogConfig));
 
-  HorseCORS
-    .AllowedOrigin(TConstants.CORSAllowedOrigins)
-    .AllowedHeaders('Content-Type, Authorization, X-Requested-With, Accept, Origin')
-    .AllowedMethods('GET, POST, PUT, DELETE, PATCH, OPTIONS')
-    .ExposedHeaders('Content-Disposition, X-Correlation-Id')
-    .AllowedCredentials(False);
+//  HorseCORS
+//    .AllowedOrigin(TConstants.CORSAllowedOrigins)
+//    .AllowedHeaders('Content-Type, Authorization, X-Requested-With, Accept, Origin')
+//    .AllowedMethods('GET, POST, PUT, DELETE, PATCH, OPTIONS')
+//    .ExposedHeaders('Content-Disposition, X-Correlation-Id')
+//    .AllowedCredentials(False);
 
   THorse.Use(MiddlewareCorrelation);
   THorse.Use(MiddlewareSecurityHeaders);
