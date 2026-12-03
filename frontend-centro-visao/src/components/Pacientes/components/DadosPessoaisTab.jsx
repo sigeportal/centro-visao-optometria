@@ -519,6 +519,30 @@ export default function DadosPessoaisTab({
           </div>
         </div>
 
+        {/* Seção 5: Observações */}
+        <div className="pt-3.5 border-t border-slate-100">
+          <div className="flex items-center justify-between mb-2">
+            <span className="font-bold text-[10.5px] uppercase text-forest-800 tracking-wider">
+              5. Observações
+              <span className="normal-case text-slate-400 font-medium tracking-normal ml-1.5">
+                (opcional)
+              </span>
+            </span>
+            <span className="text-[10px] font-mono text-slate-400">
+              {(formData.observations || '').length}/5000
+            </span>
+          </div>
+          <textarea
+            rows={4}
+            maxLength={5000}
+            disabled={!isEditing}
+            value={formData.observations || ''}
+            onChange={(e) => setFormData({ ...formData, observations: e.target.value })}
+            placeholder="Informações adicionais sobre o paciente..."
+            className="clinical-input p-3 font-medium"
+          />
+        </div>
+
       </div>
 
       {cameraMode === 'stream' && (

@@ -299,7 +299,14 @@ function printViaIframe(html) {
   }, 250);
 }
 
-export default function PrescricaoOculosTab({ consultation, disabled = false, onNotify }) {
+export default function PrescricaoOculosTab({
+  consultation,
+  disabled = false,
+  onNotify,
+  canFinish = false,
+  finishing = false,
+  onFinish,
+}) {
   const [subTab, setSubTab] = useState('atual');
   const [items, setItems] = useState([]);
   const [historyItems, setHistoryItems] = useState([]);
@@ -581,6 +588,17 @@ export default function PrescricaoOculosTab({ consultation, disabled = false, on
                 <span>Imprimir</span>
               </button>
             </>
+          )}
+          {canFinish && onFinish && (
+            <button
+              type="button"
+              onClick={onFinish}
+              disabled={finishing || saving}
+              className="btn-primary py-1.5 px-3 flex items-center gap-1.5"
+            >
+              {finishing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+              <span>Concluir Atendimento</span>
+            </button>
           )}
         </div>
       </div>

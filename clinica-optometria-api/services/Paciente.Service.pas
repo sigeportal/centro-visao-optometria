@@ -118,6 +118,9 @@ begin
   LEstado := Texto(AData, 'estado', '');
   if (LEstado <> '') and (Length(LEstado) <> 2) then
     raise EPacienteValidacao.Create('UF deve conter 2 letras');
+
+  if Length(Texto(AData, 'observacoes', '')) > 5000 then
+    raise EPacienteValidacao.Create('Observacoes deve ter no maximo 5000 caracteres');
 end;
 
 function TPacienteService.DataISO(const AValor: string): TDateTime;
@@ -168,6 +171,7 @@ begin
   LPaciente.ComoConheceu := Texto(AData, 'como_conheceu', LPaciente.ComoConheceu);
   LPaciente.ResponsavelNome := Texto(AData, 'responsavel_nome', LPaciente.ResponsavelNome);
   LPaciente.ResponsavelCpf := Texto(AData, 'responsavel_cpf', LPaciente.ResponsavelCpf);
+  LPaciente.Observacoes := Texto(AData, 'observacoes', LPaciente.Observacoes);
   LPaciente.Endereco := Texto(AData, 'endereco', LPaciente.Endereco);
   LPaciente.Complemento := Texto(AData, 'complemento', LPaciente.Complemento);
   LPaciente.Cidade := Texto(AData, 'cidade', LPaciente.Cidade);
@@ -345,6 +349,7 @@ begin
       Result.AddPair('como_conheceu', LPaciente.ComoConheceu);
       Result.AddPair('responsavel_nome', LPaciente.ResponsavelNome);
       Result.AddPair('responsavel_cpf', LPaciente.ResponsavelCpf);
+      Result.AddPair('observacoes', LPaciente.Observacoes);
       Result.AddPair('endereco', LPaciente.Endereco);
       Result.AddPair('complemento', LPaciente.Complemento);
       Result.AddPair('cidade', LPaciente.Cidade);

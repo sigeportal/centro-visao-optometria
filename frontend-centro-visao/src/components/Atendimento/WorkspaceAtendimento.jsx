@@ -306,6 +306,9 @@ export default function WorkspaceAtendimento() {
               consultation={selectedConsultation}
               disabled={readOnly}
               onNotify={handleNotify}
+              canFinish={canFinish}
+              finishing={saving}
+              onFinish={handleFinish}
             />
           )}
 

@@ -25,6 +25,7 @@ type
     FComoConheceu: string;
     FResponsavelNome: string;
     FResponsavelCpf: string;
+    FObservacoes: string;
     FEndereco: string;
     FComplemento: string;
     FCidade: string;
@@ -75,6 +76,9 @@ type
 
     [TCampo('PAC_RESPONSAVEL_CPF', 'VARCHAR(14)')]
     property ResponsavelCpf: string read FResponsavelCpf write FResponsavelCpf;
+
+    [TCampo('PAC_OBSERVACOES', 'BLOB SUB_TYPE 1')]
+    property Observacoes: string read FObservacoes write FObservacoes;
 
     [TCampo('PAC_ENDERECO', 'VARCHAR(255)')]
     property Endereco: string read FEndereco write FEndereco;
