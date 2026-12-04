@@ -6,7 +6,9 @@ import {
   ChevronRight,
   Clock,
   Filter,
+  Globe,
   Loader2,
+  MapPin,
   Plus,
   RefreshCw,
 } from 'lucide-react';
@@ -16,8 +18,10 @@ import {
   atualizarAgendamento,
   cancelarAgendamento,
   criarAgendamento,
+  criarDisponibilidadeAgenda,
   iniciarAtendimento,
   listarAgenda,
+  listarDisponibilidadesAgenda,
   listarFilaEspera,
   listarParceriasAgenda,
   listarProcedimentosAgenda,
@@ -25,6 +29,7 @@ import {
 } from '../../api/agenda';
 import {
   adaptAppointment,
+  adaptDisponibilidade,
   adaptProfessional,
   addDays,
   buildAgendaDays,
@@ -38,6 +43,8 @@ import { PERMISSIONS } from '../../constants/permissions';
 import { calculateEndTime, minutesToTimeStr, timeStrToMinutes } from '../../utils/timeUtils';
 import AppointmentQuickDetailsModal from './components/AppointmentQuickDetailsModal';
 import NovoAgendamentoModal from './NovoAgendamentoModal';
+import AbrirAgendaModal from './AbrirAgendaModal';
+import GerenciarBlocoAgendaModal from './GerenciarBlocoAgendaModal';
 import ToastNotification from '../Common/ToastNotification';
 
 const START_HOUR = 7;
@@ -86,8 +93,11 @@ export default function AgendaView({ setActiveModule }) {
   const [procedures, setProcedures] = useState([]);
   const [partnerships, setPartnerships] = useState([]);
   const [appointments, setAppointments] = useState([]);
+  const [disponibilidades, setDisponibilidades] = useState([]);
   const [queueCount, setQueueCount] = useState(0);
   const [selectedAppointment, setSelectedAppointment] = useState(null);
+  const [selectedBloco, setSelectedBloco] = useState(null);
+  const [abrirAgendaOpen, setAbrirAgendaOpen] = useState(false);
   const [loadingProfessionals, setLoadingProfessionals] = useState(true);
   const [loadingAgenda, setLoadingAgenda] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -136,16 +146,29 @@ export default function AgendaView({ setActiveModule }) {
     if (selectedDoctorId !== 'all') params.profissional_id = selectedDoctorId;
 
     try {
-      const agendaItems = await listarAgenda(params, { signal });
-      const queueItems = await listarFilaEspera({ signal });
+      const dispParams = {
+        inicio: days[0].id,
+        fim: days[days.length - 1].id,
+      };
+      if (selectedDoctorId !== 'all') dispParams.profissional_id = selectedDoctorId;
+
+      const [agendaItems, queueItems, dispItems] = await Promise.all([
+        listarAgenda(params, { signal }),
+        listarFilaEspera({ signal }),
+        listarDisponibilidadesAgenda(dispParams, { signal }),
+      ]);
 
       const adapted = agendaItems.map(adaptAppointment).filter(Boolean);
+      const adaptedDisp = dispItems.map(adaptDisponibilidade).filter(Boolean);
       setAppointments(adapted);
+      setDisponibilidades(adaptedDisp);
       setQueueCount(queueItems.length);
       setSelectedAppointment(null);
+      setSelectedBloco((prev) => (prev ? adaptedDisp.find((item) => item.id === prev.id) || null : null));
     } catch (error) {
       if (error?.code !== 'ERR_CANCELED') {
         setAppointments([]);
+        setDisponibilidades([]);
         setErrorMessage(getErrorMessage(error));
       }
     } finally {
@@ -193,7 +216,7 @@ export default function AgendaView({ setActiveModule }) {
   }, [location.state, location.pathname, navigate, loadingProfessionals, canEditAgenda]);
 
   const handleColumnClick = (event, dayId) => {
-    if (!canEditAgenda || event.target.closest('.appointment-card')) return;
+    if (!canEditAgenda || event.target.closest('.appointment-card') || event.target.closest('.availability-chip')) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const clickY = event.clientY - rect.top;
     const clickedMinutes = START_MINUTES + Math.round(((clickY - OFFSET_TOP) / PIXELS_PER_MINUTE) / 5) * 5;
@@ -216,6 +239,19 @@ export default function AgendaView({ setActiveModule }) {
       showToast(payload.status === 'fila_espera' ? 'Paciente incluído na fila de espera.' : 'Agendamento criado com sucesso.');
     }
     setRefreshKey((value) => value + 1);
+  };
+
+  const handleCreateDisponibilidade = async (payload) => {
+    await criarDisponibilidadeAgenda(payload);
+    setWeekStart(startOfAgendaWeek(new Date(`${payload.data}T12:00:00`)));
+    setRefreshKey((value) => value + 1);
+    showToast(`Agenda aberta para ${payload.cidade}/${payload.estado}.`);
+  };
+
+  const handleBlocoUpdated = async (message, closeModal = false) => {
+    if (closeModal) setSelectedBloco(null);
+    setRefreshKey((value) => value + 1);
+    if (message) showToast(message);
   };
 
   const handleStatusChange = async (appointment, statusCode) => {
@@ -319,6 +355,15 @@ export default function AgendaView({ setActiveModule }) {
           </button>
           <button
             type="button"
+            onClick={() => setAbrirAgendaOpen(true)}
+            disabled={!canEditAgenda || loadingProfessionals || professionals.length === 0}
+            className="h-10 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300/80 font-bold text-xs rounded-xl flex items-center space-x-2 transition-colors shadow-hairline disabled:opacity-50"
+          >
+            <MapPin className="w-4 h-4 text-emerald-700" />
+            <span>Abrir Agenda</span>
+          </button>
+          <button
+            type="button"
             onClick={() => openCreateModal()}
             disabled={!canEditAgenda || loadingProfessionals || professionals.length === 0 || procedures.length === 0}
             className="h-10 btn-primary px-4"
@@ -369,6 +414,8 @@ export default function AgendaView({ setActiveModule }) {
           <span className="flex items-center space-x-1.5"><span className="w-2 h-2 rounded-full bg-forest-500" /><span>Confirmado</span></span>
           <span className="flex items-center space-x-1.5"><span className="w-2 h-2 rounded-full bg-slate-400" /><span>Agendado</span></span>
           <span className="flex items-center space-x-1.5"><span className="w-2 h-2 rounded-full bg-rose-500" /><span>Cancelado/Faltou</span></span>
+          <span className="flex items-center space-x-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-100 border border-dashed border-emerald-500" /><span>Agenda Cidade/Ótica</span></span>
+          <span className="flex items-center space-x-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-slate-300 border border-slate-400" /><span>Pausa</span></span>
         </div>
       </div>
 
@@ -424,6 +471,7 @@ export default function AgendaView({ setActiveModule }) {
           <div className="flex-1 grid grid-cols-6 divide-x divide-slate-200/70 relative">
             {days.map((day) => {
               const dayAppointments = appointments.filter((appointment) => appointment.date === day.id);
+              const dayDisponibilidades = disponibilidades.filter((bloco) => bloco.date === day.id);
               const currentMinutes = now.getHours() * 60 + now.getMinutes();
               const showCurrentTime = day.isToday && currentMinutes >= START_MINUTES && currentMinutes <= END_MINUTES;
 
@@ -433,6 +481,60 @@ export default function AgendaView({ setActiveModule }) {
                   onClick={(event) => handleColumnClick(event, day.id)}
                   className={`relative h-full ${canEditAgenda ? 'cursor-pointer hover:bg-slate-50/50' : ''} ${day.isToday ? 'bg-forest-50/10' : 'bg-transparent'}`}
                 >
+                  {dayDisponibilidades.map((bloco) => {
+                    const bStart = Math.max(START_MINUTES, timeStrToMinutes(bloco.startTime));
+                    const bEnd = Math.min(END_MINUTES, timeStrToMinutes(bloco.endTime));
+                    if (bEnd <= bStart) return null;
+                    const bTop = OFFSET_TOP + (bStart - START_MINUTES) * PIXELS_PER_MINUTE;
+                    const bHeight = Math.max(24, (bEnd - bStart) * PIXELS_PER_MINUTE);
+
+                    return (
+                      <div key={`disp-${bloco.id}`}>
+                        <div
+                          style={{ top: `${bTop}px`, height: `${bHeight}px` }}
+                          className="absolute inset-x-0.5 rounded-xl bg-emerald-50/50 border border-dashed border-emerald-400/80 pointer-events-none z-0"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBloco(bloco)}
+                          style={{ top: `${bTop + 2}px` }}
+                          title={`Gerenciar agenda aberta em ${bloco.city}/${bloco.state}`}
+                          className="availability-chip absolute right-1.5 z-20 max-w-[90%] px-2 py-0.5 rounded-md bg-emerald-700/90 hover:bg-emerald-800 text-white text-[9px] font-bold flex items-center gap-1 shadow-xs transition-colors truncate"
+                        >
+                          <MapPin className="w-2.5 h-2.5 shrink-0 text-amber-300" />
+                          <span className="truncate">
+                            {bloco.city}/{bloco.state}
+                            {bloco.partnership ? ` • ${bloco.partnership}` : ''}
+                            {selectedDoctorId === 'all' ? ` (${docNameShort(bloco.doctor)})` : ''}
+                          </span>
+                        </button>
+
+                        {bloco.pauses.map((pausa) => {
+                          const pStart = Math.max(START_MINUTES, timeStrToMinutes(pausa.startTime));
+                          const pEnd = Math.min(END_MINUTES, timeStrToMinutes(pausa.endTime));
+                          if (pEnd <= pStart) return null;
+                          const pTop = OFFSET_TOP + (pStart - START_MINUTES) * PIXELS_PER_MINUTE;
+                          const pHeight = Math.max(16, (pEnd - pStart) * PIXELS_PER_MINUTE);
+
+                          return (
+                            <div
+                              key={`pausa-${pausa.id}`}
+                              style={{ top: `${pTop}px`, height: `${pHeight}px` }}
+                              className="availability-chip absolute left-1 right-1 rounded-lg bg-slate-200/85 border border-slate-300 text-slate-700 px-2 py-0.5 z-[5] flex items-center gap-1 overflow-hidden cursor-pointer hover:bg-slate-300/80 transition-colors"
+                              onClick={() => setSelectedBloco(bloco)}
+                              title={`Pausa ${pausa.startTime}–${pausa.endTime}${pausa.reason ? `: ${pausa.reason}` : ''}`}
+                            >
+                              <Clock className="w-2.5 h-2.5 shrink-0 text-slate-600" />
+                              <span className="text-[9px] font-bold truncate">
+                                Pausa {pausa.startTime}–{pausa.endTime}{pausa.reason ? ` • ${pausa.reason}` : ''}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+
                   {showCurrentTime && (
                     <div className="absolute left-0 right-0 z-20 pointer-events-none flex items-center" style={{ top: `${OFFSET_TOP + (currentMinutes - START_MINUTES) * PIXELS_PER_MINUTE}px` }}>
                       <div className="w-2.5 h-2.5 rounded-full bg-amber-600 -ml-1.5 shadow-sm ring-2 ring-white" />
@@ -469,15 +571,32 @@ export default function AgendaView({ setActiveModule }) {
                           </span>
 
                           {height >= 44 && (
-                            <span className="flex items-center justify-between mt-1 text-[10px] text-slate-600 min-w-0">
-                              <span className="truncate font-medium">{appointment.procedure}</span>
+                            <span className="flex items-center justify-between gap-1 mt-1 text-[10px] text-slate-600 min-w-0">
+                              <span className="truncate font-medium flex items-center gap-1 min-w-0">
+                                {appointment.isPartnerPortal && (
+                                  <Globe className="w-2.5 h-2.5 text-emerald-700 shrink-0" title="Portal do Parceiro" />
+                                )}
+                                <span className="truncate">{appointment.procedure}</span>
+                              </span>
                               {height < 64 && <span className={`text-[8.5px] font-bold uppercase px-1.5 py-0.2 rounded-md border shrink-0 ${style.badge}`}>{appointment.status}</span>}
                             </span>
                           )}
 
                           {height >= 64 && (
                             <span className="mt-auto pt-1 flex items-center justify-between gap-1">
-                              <span className="text-[9.5px] font-medium text-slate-500 truncate">{docNameShort(appointment.doctor)}</span>
+                              <span className="text-[9.5px] font-medium text-slate-500 truncate flex items-center gap-1 min-w-0">
+                                {appointment.isPartnerPortal && (
+                                  <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[8.5px] font-bold shrink-0">
+                                    <Globe className="w-2.5 h-2.5" />
+                                    Portal
+                                  </span>
+                                )}
+                                <span className="truncate">
+                                  {appointment.isPartnerPortal && appointment.partnershipId
+                                    ? appointment.partnership
+                                    : docNameShort(appointment.doctor)}
+                                </span>
+                              </span>
                               <span className={`text-[8.5px] font-bold uppercase px-1.5 py-0.2 rounded-md border shrink-0 ${style.badge}`}>{appointment.status}</span>
                             </span>
                           )}
@@ -490,7 +609,7 @@ export default function AgendaView({ setActiveModule }) {
             })}
           </div>
 
-          {!loadingAgenda && appointments.length === 0 && !errorMessage && (
+          {!loadingAgenda && appointments.length === 0 && disponibilidades.length === 0 && !errorMessage && (
             <div className="absolute left-16 right-0 top-24 z-20 pointer-events-none flex justify-center">
               <div className="bg-white/95 backdrop-blur-sm rounded-xl border border-slate-200 px-6 py-5 text-center shadow-hairline">
                 <CalendarIcon className="w-6 h-6 text-slate-400 mx-auto mb-2" />
@@ -533,8 +652,27 @@ export default function AgendaView({ setActiveModule }) {
         professionals={professionals}
         procedures={procedures}
         partnerships={partnerships}
+        disponibilidades={disponibilidades}
         onClose={() => setEditor(null)}
         onSave={handleSaveAppointment}
+      />
+
+      {abrirAgendaOpen && (
+        <AbrirAgendaModal
+          isOpen={abrirAgendaOpen}
+          professionals={professionals}
+          partnerships={partnerships}
+          defaultDoctorId={selectedDoctorId}
+          onClose={() => setAbrirAgendaOpen(false)}
+          onSave={handleCreateDisponibilidade}
+        />
+      )}
+
+      <GerenciarBlocoAgendaModal
+        bloco={selectedBloco}
+        canEdit={canEditAgenda}
+        onClose={() => setSelectedBloco(null)}
+        onUpdated={handleBlocoUpdated}
       />
 
       {toast && (

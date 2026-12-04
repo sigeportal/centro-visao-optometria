@@ -23,6 +23,10 @@ type
     FPrioridade: string;
     FParceriaId: Integer;
     FObservacao: string;
+    FOrigem: string;
+    FDisponibilidadeId: Integer;
+    FParceiroUsuarioId: Integer;
+    FMotivoCancelamento: string;
     FCriadoEm: TDateTime;
     FCriadoPor: Integer;
   public
@@ -61,6 +65,18 @@ type
 
     [TCampo('AGD_OBSERVACAO', 'VARCHAR(500)')]
     property Observacao: string read FObservacao write FObservacao;
+
+    [TCampo('AGD_ORIGEM', 'VARCHAR(30)')]
+    property Origem: string read FOrigem write FOrigem;
+
+    [TCampo('AGD_DISPONIBILIDADE_ID', 'INTEGER')]
+    property DisponibilidadeId: Integer read FDisponibilidadeId write FDisponibilidadeId;
+
+    [TCampo('AGD_PARCEIRO_USUARIO_ID', 'INTEGER')]
+    property ParceiroUsuarioId: Integer read FParceiroUsuarioId write FParceiroUsuarioId;
+
+    [TCampo('AGD_MOTIVO_CANCELAMENTO', 'VARCHAR(255)')]
+    property MotivoCancelamento: string read FMotivoCancelamento write FMotivoCancelamento;
 
     [TCampo('AGD_CRIADO_EM', 'TIMESTAMP')]
     property CriadoEm: TDateTime read FCriadoEm write FCriadoEm;

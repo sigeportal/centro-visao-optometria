@@ -51,6 +51,7 @@ begin
   LPath := Req.RawWebRequest.PathInfo;
   if (TConstants.EnableSwagger and LPath.StartsWith('/swagger')) or
      LPath.StartsWith('/v1/auth/login') or
+     LPath.StartsWith('/v1/portal-parceiro/auth/login') or
      LPath.StartsWith('/health') or
      RotaCapturaFotoPublica(Req.RawWebRequest.Method, LPath) or
      (SameText(Req.RawWebRequest.Method, 'GET') and

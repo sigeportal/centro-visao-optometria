@@ -7,6 +7,7 @@ import {
   Phone, 
   Building2, 
   DollarSign, 
+  Globe,
   MessageSquare, 
   Files, 
   Clock, 
@@ -76,9 +77,12 @@ export default function AppointmentQuickDetailsModal({
   const partnership = appointment.partnership || 'Não informada';
   const paymentStatus = appointment.paymentStatus || 'Não informado';
   const observations = appointment.observations || appointment.notes || '—';
-  const auditText = appointment.createdAtText || (appointment.createdAt
+  const baseAuditText = appointment.createdAtText || (appointment.createdAt
     ? `Agendamento criado em ${appointment.createdAt.toLocaleString('pt-BR')}`
     : 'Informações de criação não disponíveis.');
+  const auditText = appointment.isPartnerPortal
+    ? `Criado via Portal do Parceiro • ${partnership}${appointment.partnerUserName ? ` (${appointment.partnerUserName})` : ''}${appointment.createdAt ? ` em ${appointment.createdAt.toLocaleString('pt-BR')}` : ''}`
+    : baseAuditText;
 
   const allowedTransitions = getAllowedStatusTransitions(currentStatusCode);
   const statusIcons = {
@@ -102,8 +106,14 @@ export default function AppointmentQuickDetailsModal({
               <CalendarIcon className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-sm tracking-tight text-white">
-                Detalhes do Agendamento
+              <h3 className="font-bold text-sm tracking-tight text-white flex items-center gap-2">
+                <span>Detalhes do Agendamento</span>
+                {appointment.isPartnerPortal && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-[10px] font-bold">
+                    <Globe className="w-3 h-3" />
+                    Portal do Parceiro
+                  </span>
+                )}
               </h3>
               <p className="text-[11px] text-forest-200/80">
                 Consulte os dados registrados para este atendimento
@@ -295,6 +305,13 @@ export default function AppointmentQuickDetailsModal({
             {actionError && (
               <div className="border border-rose-200 bg-rose-50 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-rose-800" role="alert">
                 {actionError}
+              </div>
+            )}
+
+            {appointment.cancelReason && (
+              <div className="border border-rose-200 bg-rose-50/70 px-3.5 py-2.5 rounded-xl text-xs text-rose-900">
+                <span className="font-bold uppercase text-[10px] block text-rose-700">Motivo do cancelamento</span>
+                <span className="font-medium">{appointment.cancelReason}</span>
               </div>
             )}
 

@@ -152,6 +152,7 @@ var
   LAgendamento: TModelAgendamento;
   LConsulta: TModelConsulta;
   LRetorno: TModelRetornoConsulta;
+  LQuery: iQuery;
 begin
   LAgendamento := TModelAgendamento.Create(TDatabase.Connection);
   try
@@ -179,6 +180,29 @@ begin
   GarantirCampoRetorno('RET_NOVA_CONSULTA_DATA', 'DATE');
   GarantirCampoRetorno('RET_NOVA_CONSULTA_MOTIVO', 'VARCHAR(255)');
   GarantirCampoRetorno('RET_NOVA_CONSULTA_OBSERVACAO', 'BLOB SUB_TYPE TEXT');
+
+  // Garantir CON_PARCERIA_ID em CONSULTAS e backfill com base nos agendamentos vinculados
+  LQuery := TDatabase.Query;
+  LQuery.Clear;
+  LQuery.Add('SELECT COUNT(*) AS TOTAL FROM RDB$RELATION_FIELDS ');
+  LQuery.Add('WHERE TRIM(RDB$RELATION_NAME) = ''CONSULTAS'' ');
+  LQuery.Add('AND TRIM(RDB$FIELD_NAME) = ''CON_PARCERIA_ID''');
+  LQuery.Open;
+  if LQuery.DataSet.FieldByName('TOTAL').AsInteger = 0 then
+  begin
+    LQuery.Clear;
+    LQuery.Add('ALTER TABLE CONSULTAS ADD CON_PARCERIA_ID INTEGER');
+    LQuery.ExecSQL;
+  end;
+
+  LQuery.Clear;
+  LQuery.Add('UPDATE CONSULTAS C SET C.CON_PARCERIA_ID = ( ');
+  LQuery.Add('  SELECT A.AGD_PARCERIA_ID FROM AGENDAMENTOS A ');
+  LQuery.Add('  WHERE A.AGD_ID = C.CON_AGENDAMENTO_ID ');
+  LQuery.Add(') ');
+  LQuery.Add('WHERE COALESCE(C.CON_AGENDAMENTO_ID, 0) > 0 ');
+  LQuery.Add('AND COALESCE(C.CON_PARCERIA_ID, 0) = 0');
+  LQuery.ExecSQL;
 end;
 
 function TAtendimentoService.Iniciar(AAgendamentoId: Integer; out AStatus: string): Integer;
@@ -188,6 +212,7 @@ var
   LQuery: TFDQuery;
   LPacienteId: Integer;
   LProfissionalId: Integer;
+  LParceriaId: Integer;
   LProfissional: string;
   LProcedimento: string;
   LStatus: string;
@@ -207,7 +232,7 @@ begin
       try
         LQuery.SQL.Text :=
           'SELECT A.AGD_PACIENTE_ID, A.AGD_PROFISSIONAL_ID, A.AGD_PROFISSIONAL, ' +
-          'A.AGD_PROCEDIMENTO, A.AGD_STATUS, P.PAC_ATIVO, F.FUN_NOME, F.FUN_ESTADO, F.FUN_ATENDE ' +
+          'A.AGD_PROCEDIMENTO, A.AGD_STATUS, A.AGD_PARCERIA_ID, P.PAC_ATIVO, F.FUN_NOME, F.FUN_ESTADO, F.FUN_ATENDE ' +
           'FROM AGENDAMENTOS A ' +
           'JOIN PACIENTES P ON P.PAC_ID = A.AGD_PACIENTE_ID ' +
           'LEFT JOIN FUNCIONARIOS F ON F.FUN_CODIGO = A.AGD_PROFISSIONAL_ID ' +
@@ -220,6 +245,7 @@ begin
 
         LPacienteId := LQuery.FieldByName('AGD_PACIENTE_ID').AsInteger;
         LProfissionalId := LQuery.FieldByName('AGD_PROFISSIONAL_ID').AsInteger;
+        LParceriaId := LQuery.FieldByName('AGD_PARCERIA_ID').AsInteger;
         LProfissional := Trim(LQuery.FieldByName('FUN_NOME').AsString);
         LProcedimento := Trim(LQuery.FieldByName('AGD_PROCEDIMENTO').AsString);
         LStatus := LowerCase(Trim(LQuery.FieldByName('AGD_STATUS').AsString));
@@ -284,9 +310,9 @@ begin
         LQuery.SQL.Text :=
           'INSERT INTO CONSULTAS ' +
           '(CON_ID, CON_PACIENTE_ID, CON_AGENDAMENTO_ID, CON_PROFISSIONAL, ' +
-          'CON_PROCEDIMENTO, CON_STATUS, CON_DATA) ' +
+          'CON_PROCEDIMENTO, CON_STATUS, CON_DATA, CON_PARCERIA_ID) ' +
           'VALUES (:ID, :PACIENTE_ID, :AGENDAMENTO_ID, :PROFISSIONAL, ' +
-          ':PROCEDIMENTO, :STATUS, :DATA)';
+          ':PROCEDIMENTO, :STATUS, :DATA, :PARCERIA_ID)';
         LQuery.ParamByName('ID').AsInteger := Result;
         LQuery.ParamByName('PACIENTE_ID').AsInteger := LPacienteId;
         LQuery.ParamByName('AGENDAMENTO_ID').AsInteger := AAgendamentoId;
@@ -294,6 +320,7 @@ begin
         LQuery.ParamByName('PROCEDIMENTO').AsString := LProcedimento;
         LQuery.ParamByName('STATUS').AsString := STATUS_EM_ATENDIMENTO;
         LQuery.ParamByName('DATA').AsDateTime := TConstants.AgoraClinica;
+        LQuery.ParamByName('PARCERIA_ID').AsInteger := LParceriaId;
         LQuery.ExecSQL;
 
         AStatus := STATUS_EM_ATENDIMENTO;

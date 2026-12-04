@@ -5,11 +5,14 @@ import Header from './components/Layout/Header';
 import Sidebar from './components/Layout/Sidebar';
 import Breadcrumb from './components/Layout/Breadcrumb';
 import { useAuth } from './context/AuthContext';
+import { PartnerAuthProvider, usePartnerAuth } from './context/PartnerAuthContext';
 import { PERMISSIONS } from './constants/permissions';
 import ToastNotification from './components/Common/ToastNotification';
 import ErrorBoundary from './components/Common/ErrorBoundary';
 
 const LoginPage = lazy(() => import('./components/Auth/LoginPage'));
+const PartnerLoginPage = lazy(() => import('./components/PortalParceiro/PartnerLoginPage'));
+const PartnerShell = lazy(() => import('./components/PortalParceiro/PartnerShell'));
 const DashboardView = lazy(() => import('./components/Dashboard/DashboardView'));
 const AgendaView = lazy(() => import('./components/Agenda/AgendaView'));
 const FilaEsperaView = lazy(() => import('./components/Agenda/FilaEsperaView'));
@@ -288,12 +291,44 @@ function ApplicationShell() {
   );
 }
 
+function PartnerPublicRoute({ children }) {
+  const { isAuthenticated, sessionLoading } = usePartnerAuth();
+  if (sessionLoading) return <LoadingScreen label="Validando acesso ao portal..." />;
+  return isAuthenticated ? <Navigate to="/portal-parceiro" replace /> : children;
+}
+
+function PartnerProtectedRoute({ children }) {
+  const { isAuthenticated, sessionLoading } = usePartnerAuth();
+  if (sessionLoading) return <LoadingScreen label="Carregando Portal do Parceiro..." />;
+  return isAuthenticated ? children : <Navigate to="/portal-parceiro/login" replace />;
+}
+
 export default function App() {
   return (
     <Suspense fallback={<LoadingScreen />}>
       <Routes>
         <Route path="/login" element={<PublicOnlyRoute><LoginPage /></PublicOnlyRoute>} />
         <Route path="/captura-foto/:token" element={<CapturaFotoMobilePage />} />
+        <Route
+          path="/portal-parceiro/login"
+          element={(
+            <PartnerAuthProvider>
+              <PartnerPublicRoute>
+                <PartnerLoginPage />
+              </PartnerPublicRoute>
+            </PartnerAuthProvider>
+          )}
+        />
+        <Route
+          path="/portal-parceiro/*"
+          element={(
+            <PartnerAuthProvider>
+              <PartnerProtectedRoute>
+                <PartnerShell />
+              </PartnerProtectedRoute>
+            </PartnerAuthProvider>
+          )}
+        />
         <Route path="/*" element={<ProtectedApp />} />
       </Routes>
     </Suspense>

@@ -15,6 +15,7 @@ uses
   Horse,
   Horse.GBSwagger,
   Paciente.Controller,
+  AgendaDisponibilidade.Controller,
   Agenda.Controller,
   Consulta.Controller,
   FichaClinica.Controller,
@@ -22,12 +23,15 @@ uses
   Autorizacao.Controller,
   Funcionario.Controller,
   Catalogo.Controller,
+  ParceriaPortalAdmin.Controller,
+  PortalParceiro.Controller,
   CapturaFoto.Controller,
   Paciente.Service,
   Agenda.Service,
   Atendimento.Service,
   Funcionario.Service,
   Parceria.Service,
+  ParceriaPortalAdmin.Service,
   Procedimento.Service,
   OrigemPaciente.Service,
   Autorizacao.Service,
@@ -56,6 +60,7 @@ begin
   TAuditoriaService.Inicializar;
   TAutorizacaoService.Inicializar;
   TFuncionarioService.Inicializar;
+  TParceriaPortalAdminService.Inicializar;
   TParceriaService.Inicializar;
   TProcedimentoService.Inicializar;
   TOrigemPacienteService.Inicializar;
@@ -79,13 +84,16 @@ begin
   TAutorizacaoController.Registrar;
   TFuncionarioController.Registrar;
   TCatalogoController.Registrar;
+  TParceriaPortalAdminController.Registrar;
   TPacienteController.Registrar;
   TCapturaFotoController.Registrar;
+  TAgendaDisponibilidadeController.Registrar;
   TAgendaController.Registrar;
   TConsultaController.Registrar;
   TFichaClinicaController.Registrar;
   TConfiguracaoClinicaController.Registrar;
   TDashboardController.Registrar;
+  TPortalParceiroController.Registrar;
 end;
 
 class procedure TAppRoutes.Registrar;
