@@ -23,6 +23,8 @@ type
     class function DefinirAtivo(AId: Integer; AAtivo: Boolean): TJSONObject;
   end;
 
+  function BytesToWin1252(const ABytes: TBytes): string;
+  
 implementation
 
 uses
@@ -98,6 +100,30 @@ begin
   end;
 end;
 
+function BytesToWin1252(const ABytes: TBytes): string;
+const
+  // Mapeamento dos bytes $80..$9F do Windows-1252 para Unicode
+  CP1252_80_9F: array[$80..$9F] of Word = (
+    $20AC, $0081, $201A, $0192, $201E, $2026, $2020, $2021,
+    $02C6, $2030, $0160, $2039, $0152, $008D, $017D, $008F,
+    $0090, $2018, $2019, $201C, $201D, $2022, $2013, $2014,
+    $02DC, $2122, $0161, $203A, $0153, $009D, $017E, $0178
+  );
+var
+  I: Integer;
+  B: Byte;
+begin
+  SetLength(Result, Length(ABytes));
+  for I := 0 to High(ABytes) do
+  begin
+    B := ABytes[I];
+    if (B >= $80) and (B <= $9F) then
+      Result[I + 1] := Char(CP1252_80_9F[B])
+    else
+      Result[I + 1] := Char(B);
+  end;
+end;
+
 function LerTextoSeguro(AField: TField): string;
 var
   LBytes: TBytes;
@@ -110,11 +136,11 @@ begin
     Exit(Trim(AField.AsString));
   try
     Result := TEncoding.UTF8.GetString(LBytes);
-    if Pos(Char($FFFD), Result) > 0 then
-      Result := TEncoding.Default.GetString(LBytes);
+    if Pos(#$FFFD, Result) > 0 then
+      Result := BytesToWin1252(LBytes);
   except
     on EEncodingError do
-      Result := TEncoding.Default.GetString(LBytes);
+      Result := BytesToWin1252(LBytes);
   end;
   Result := Trim(Result);
 end;

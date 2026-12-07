@@ -165,8 +165,7 @@ begin
 
   TAppRoutes.Routes;
 
-  THorse.Port := ObterPorta;
-  THorse.Listen(
+  THorse.Listen(ObterPorta,
     procedure
     begin
       Writeln('=================================================');

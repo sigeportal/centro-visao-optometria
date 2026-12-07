@@ -114,6 +114,7 @@
         <DCCReference Include="utils\UnitConstants.pas"/>
         <DCCReference Include="middlewares\Auth.Middleware.pas"/>
         <DCCReference Include="middlewares\Autorizacao.Middleware.pas"/>
+        <DCCReference Include="middlewares\PortalParceiro.Middleware.pas"/>
         <DCCReference Include="middlewares\SecurityHeaders.Middleware.pas"/>
         <DCCReference Include="Controllers\Autorizacao.Controller.pas"/>
         <DCCReference Include="Controllers\Funcionario.Controller.pas"/>
@@ -168,7 +169,6 @@
         <DCCReference Include="Model\UnitAgendaDisponibilidade.Model.pas"/>
         <DCCReference Include="Model\UnitAgendaDisponibilidadePausa.Model.pas"/>
         <DCCReference Include="Model\UnitNotificacaoParceiro.Model.pas"/>
-        <DCCReference Include="middlewares\PortalParceiro.Middleware.pas"/>
         <DCCReference Include="Model\UnitProcedimento.Model.pas"/>
         <DCCReference Include="Model\UnitOrigemPaciente.Model.pas"/>
         <DCCReference Include="Model\UnitCapturaFotoSessao.Model.pas"/>

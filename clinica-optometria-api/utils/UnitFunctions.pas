@@ -5,7 +5,7 @@ interface
 uses
   System.SysUtils;
 
-function ObterPorta(const ADefault: Integer = 9000): Integer;
+function ObterPorta: Integer;
 function SomenteNumeros(const ATexto: string): string;
 function NormalizarTextoBusca(const ATexto: string): string;
 function ValidarCPF(const ACpf: string): Boolean;
@@ -18,15 +18,14 @@ uses
   System.DateUtils,
   UnitConstants;
 
-function ObterPorta(const ADefault: Integer = 9000): Integer;
+function ObterPorta: integer;
 var
-  LPortaStr: string;
+  Porta: string;
 begin
-  LPortaStr := GetEnvironmentVariable('PORT');
-  if LPortaStr.IsEmpty then
-    Result := ADefault
-  else
-    Result := StrToIntDef(LPortaStr, ADefault);
+  Porta := GetEnvironmentVariable('PORT');
+  if Porta.IsEmpty then
+    Porta := '8080';
+  Result := Porta.ToInteger;
 end;
 
 function SomenteNumeros(const ATexto: string): string;
