@@ -19,6 +19,7 @@ type
     FEndereco: string;
     FCidade: string;
     FUf: string;
+    FCidadeNorm: string;
     FAtivo: SmallInt;
   public
     [TCampo('PAR_ID', 'INTEGER NOT NULL PRIMARY KEY')]
@@ -39,6 +40,8 @@ type
     property Cidade: string read FCidade write FCidade;
     [TCampo('PAR_UF', 'VARCHAR(2)')]
     property Uf: string read FUf write FUf;
+    [TCampo('PAR_CIDADE_NORM', 'VARCHAR(100)')]
+    property CidadeNorm: string read FCidadeNorm write FCidadeNorm;
     [TCampo('PAR_ATIVO', 'SMALLINT DEFAULT 1 NOT NULL')]
     property Ativo: SmallInt read FAtivo write FAtivo;
   end;

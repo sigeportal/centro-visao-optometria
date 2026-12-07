@@ -2,13 +2,8 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, Building2, Loader2, X, Save } from 'lucide-react';
 import ToggleSwitch from '../../Common/ToggleSwitch';
+import CidadeUfSelect from '../../Common/CidadeUfSelect';
 import { formatCNPJ, formatPhone } from '../../../utils/formatters';
-
-const ESTADOS_BRASIL = [
-  "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA",
-  "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN",
-  "RS", "RO", "RR", "SC", "SP", "SE", "TO"
-];
 
 export default function NovaParceriaModal({ 
   isOpen, 
@@ -148,35 +143,13 @@ export default function NovaParceriaModal({
           </div>
 
           {/* Row 5: Cidade & Estado */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            <div>
-              <label className="clinical-label">
-                Cidade
-              </label>
-              <input
-                type="text"
-                value={formData.cidade}
-                onChange={(e) => setFormData({ ...formData, cidade: e.target.value })}
-                className="clinical-input font-medium"
-              />
-            </div>
-
-            <div>
-              <label className="clinical-label">
-                Estado
-              </label>
-              <select
-                value={formData.estado}
-                onChange={(e) => setFormData({ ...formData, estado: e.target.value })}
-                className="clinical-input font-medium"
-              >
-                <option value="">Selecione</option>
-                {ESTADOS_BRASIL.map((uf) => (
-                  <option key={uf} value={uf}>{uf}</option>
-                ))}
-              </select>
-            </div>
-          </div>
+          <CidadeUfSelect
+            cidade={formData.cidade}
+            estado={formData.estado}
+            onChangeCidade={(cidade) => setFormData((prev) => ({ ...prev, cidade }))}
+            onChangeEstado={(estado) => setFormData((prev) => ({ ...prev, estado }))}
+            disabled={saving}
+          />
 
           {/* Bottom Toggle: Parceiro Ativo */}
           <div className="flex items-center justify-between p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-xl">

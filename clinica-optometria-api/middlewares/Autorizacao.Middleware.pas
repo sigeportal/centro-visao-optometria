@@ -22,13 +22,23 @@ uses
   Response.Utils,
   Logger.Utils;
 
+function EscopoParceiro(Req: THorseRequest): Boolean;
+var
+  LClaims: TJSONObject;
+begin
+  Result := False;
+  LClaims := Req.Session<TJSONObject>;
+  if Assigned(LClaims) then
+    Result := SameText(Trim(LClaims.GetValue<string>('scope', '')), 'parceiro');
+end;
+
 function UsuarioIdAutenticado(Req: THorseRequest): Integer;
 var
   LClaims: TJSONObject;
 begin
   Result := 0;
   LClaims := Req.Session<TJSONObject>;
-  if Assigned(LClaims) then
+  if Assigned(LClaims) and (not SameText(Trim(LClaims.GetValue<string>('scope', '')), 'parceiro')) then
     Result := LClaims.GetValue<Integer>('user_id', 0);
 end;
 
@@ -41,6 +51,13 @@ begin
       LCorrelationId: string;
     begin
       try
+        if EscopoParceiro(Req) then
+        begin
+          Res.Send<TJSONObject>(TResponseUtils.Error('Acesso negado para este escopo', 403))
+            .Status(THTTPStatus.Forbidden);
+          Exit;
+        end;
+
         LUsuarioId := UsuarioIdAutenticado(Req);
         if LUsuarioId <= 0 then
         begin
@@ -79,6 +96,13 @@ begin
       LCorrelationId: string;
     begin
       try
+        if EscopoParceiro(Req) then
+        begin
+          Res.Send<TJSONObject>(TResponseUtils.Error('Acesso negado para este escopo', 403))
+            .Status(THTTPStatus.Forbidden);
+          Exit;
+        end;
+
         LUsuarioId := UsuarioIdAutenticado(Req);
         if LUsuarioId <= 0 then
         begin

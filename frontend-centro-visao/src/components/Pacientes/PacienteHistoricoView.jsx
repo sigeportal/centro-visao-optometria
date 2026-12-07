@@ -41,7 +41,7 @@ import ToastNotification from '../Common/ToastNotification';
 const EMPTY_FORM = {
   name: '', socialName: '', phone: '', phone2: '', email: '', gender: '', cpf: '', rg: '',
   birthDate: '', age: null, occupation: '', registrationDate: '', origin: '', address: '',
-  complement: '', city: '', state: '', cep: '', responsibleName: '', responsibleCpf: '', photo: '',
+  complement: '', city: '', state: '', cep: '', responsibleName: '', responsibleCpf: '', observations: '', photo: '',
 };
 
 function getInitials(name) {
@@ -168,7 +168,7 @@ export default function PacienteHistoricoView({
         occupation: patient.occupation || '', registrationDate: patient.registrationDate || '',
         origin: patient.origin || '', address: patient.address || '', complement: patient.complement || '',
         city: patient.city || '', state: patient.state || '', cep: patient.cep || '',
-        responsibleName: patient.responsibleName || '', responsibleCpf: patient.responsibleCpf || '', photo: patient.photo || '',
+        responsibleName: patient.responsibleName || '', responsibleCpf: patient.responsibleCpf || '', observations: patient.observations || '', photo: patient.photo || '',
       });
     }
   }, [patient]);

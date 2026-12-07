@@ -16,6 +16,8 @@ type
   public
     /// <summary>Gera um token JWT com timestamps UTC e claims padrao</summary>
     class function GenerateToken(const AUserId: Integer; const ALogin: string): string;
+    /// <summary>Gera um token JWT isolado para usuarios do Portal do Parceiro</summary>
+    class function GeneratePartnerToken(const AParceiroUsuarioId, AParceriaId: Integer; const ALogin: string): string;
     /// <summary>Valida assinatura, expiracao UTC e claims e retorna clone das claims (caller deve liberar)</summary>
     class function ValidarECarregarClaims(const AToken: string): TJSONObject;
     /// <summary>Retorna o subject (login) de um token valido</summary>
@@ -61,11 +63,40 @@ begin
   end;
 end;
 
+class function TJWTUtils.GeneratePartnerToken(const AParceiroUsuarioId, AParceriaId: Integer; const ALogin: string): string;
+var
+  LJWT: TJWT;
+  LNowUnix, LExpUnix: Int64;
+begin
+  LJWT := TJWT.Create;
+  try
+    LNowUnix := TConstants.AgoraUTCUnix;
+    LExpUnix := LNowUnix + (Int64(TConstants.JWTExpirationMinutes) * 60);
+
+    LJWT.Claims.Issuer   := TConstants.JWTIssuer;
+    LJWT.Claims.Audience := TConstants.JWTAudience;
+    LJWT.Claims.Subject  := ALogin;
+    LJWT.Claims.JWTId    := TGUID.NewGuid.ToString;
+    LJWT.Claims.JSON.AddPair('iat', TJSONNumber.Create(LNowUnix));
+    LJWT.Claims.JSON.AddPair('exp', TJSONNumber.Create(LExpUnix));
+    LJWT.Claims.JSON.AddPair('scope', 'parceiro');
+    LJWT.Claims.JSON.AddPair('parceiro_usuario_id', TJSONNumber.Create(AParceiroUsuarioId));
+    LJWT.Claims.JSON.AddPair('parceria_id', TJSONNumber.Create(AParceriaId));
+
+    Result := TJOSE.SHA256CompactToken(TConstants.JWTSecret, LJWT);
+  finally
+    LJWT.Free;
+  end;
+end;
+
 class function TJWTUtils.ValidarECarregarClaims(const AToken: string): TJSONObject;
 var
   LJWT: TJWT;
   LNowUnix, LExpUnix, LNbfUnix: Int64;
   LUserId: Integer;
+  LParceiroUsuarioId: Integer;
+  LParceriaId: Integer;
+  LScope: string;
 begin
   Result := nil;
   if Trim(AToken) = '' then
@@ -104,8 +135,19 @@ begin
     if Trim(LJWT.Claims.Subject) = '' then
       Exit;
 
-    if (not LJWT.Claims.JSON.TryGetValue<Integer>('user_id', LUserId)) or (LUserId <= 0) then
-      Exit;
+    LScope := Trim(LJWT.Claims.JSON.GetValue<string>('scope', ''));
+    if SameText(LScope, 'parceiro') then
+    begin
+      if (not LJWT.Claims.JSON.TryGetValue<Integer>('parceiro_usuario_id', LParceiroUsuarioId)) or (LParceiroUsuarioId <= 0) then
+        Exit;
+      if (not LJWT.Claims.JSON.TryGetValue<Integer>('parceria_id', LParceriaId)) or (LParceriaId <= 0) then
+        Exit;
+    end
+    else
+    begin
+      if (not LJWT.Claims.JSON.TryGetValue<Integer>('user_id', LUserId)) or (LUserId <= 0) then
+        Exit;
+    end;
 
     Result := LJWT.Claims.JSON.Clone as TJSONObject;
   finally

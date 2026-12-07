@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Building2, Loader2, Mail, Phone, Plus, RefreshCw, Search } from 'lucide-react';
+import { AlertCircle, Building2, Globe, Loader2, Mail, Phone, Plus, RefreshCw, Search } from 'lucide-react';
 import { atualizarParceria, atualizarStatusParceria, criarParceria, listarParcerias } from '../../../api/configuracoes';
 import NovaParceriaModal from './NovaParceriaModal';
+import GerenciarPortalParceriaModal from './GerenciarPortalParceriaModal';
 import { formatCNPJ, formatPhone } from '../../../utils/formatters';
 
 const EMPTY_FORM = { nome: '', cnpj: '', telefone: '', email: '', responsavel: '', endereco: '', cidade: '', estado: '', ativo: true };
@@ -15,6 +16,7 @@ export default function ParceriasTab({ onShowSuccess }) {
   const [error, setError] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
   const [modalOpen, setModalOpen] = useState(false);
+  const [portalParceria, setPortalParceria] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -98,6 +100,7 @@ export default function ParceriasTab({ onShowSuccess }) {
                 <th className="py-3 px-3 text-left">Responsável</th>
                 <th className="py-3 px-3 text-left">Contato</th>
                 <th className="py-3 px-3 text-left">Localização</th>
+                <th className="py-3 px-3 text-center">Portal</th>
                 <th className="py-3 px-3 text-center">Status</th>
                 <th className="py-3 px-5 text-right">Ações</th>
               </tr>
@@ -105,7 +108,7 @@ export default function ParceriasTab({ onShowSuccess }) {
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-400 font-medium">Nenhuma parceria encontrada.</td>
+                  <td colSpan={8} className="py-10 text-center text-slate-400 font-medium">Nenhuma parceria encontrada.</td>
                 </tr>
               ) : (
                 filtered.map((item) => (
@@ -125,12 +128,28 @@ export default function ParceriasTab({ onShowSuccess }) {
                     </td>
                     <td className="py-3.5 px-3 text-slate-600">{item.cidade ? `${item.cidade}${item.estado ? ` - ${item.estado}` : ''}` : '—'}</td>
                     <td className="py-3.5 px-3 text-center">
+                      <span className={item.portal_ativo ? 'badge-confirmed' : 'badge-neutral'}>
+                        {item.portal_ativo
+                          ? `Ativo (${item.portal_usuarios_ativos || 0})`
+                          : 'Desativado'}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-3 text-center">
                       <span className={item.ativo ? 'badge-confirmed' : 'badge-neutral'}>
                         {item.ativo ? 'Ativo' : 'Inativo'}
                       </span>
                     </td>
                     <td className="py-3.5 px-5">
                       <div className="flex justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setPortalParceria(item)}
+                          className="btn-secondary py-1 px-2.5 text-xs"
+                          title="Gerenciar acesso ao Portal do Parceiro"
+                        >
+                          <Globe className="w-3.5 h-3.5 text-forest-700" />
+                          <span>Portal</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => { setForm({ ...EMPTY_FORM, ...item }); setError(''); setModalOpen(true); }}
@@ -174,6 +193,13 @@ export default function ParceriasTab({ onShowSuccess }) {
         onSubmit={save}
         saving={saving}
         errorMessage={error}
+      />
+
+      <GerenciarPortalParceriaModal
+        isOpen={Boolean(portalParceria)}
+        parceria={portalParceria}
+        onClose={() => setPortalParceria(null)}
+        onSaved={load}
       />
     </div>
   );

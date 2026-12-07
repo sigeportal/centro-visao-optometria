@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Calendar, Check, Loader2, Search, X } from 'lucide-react';
+import { AlertCircle, Calendar, Check, Loader2, MapPin, Search, X } from 'lucide-react';
 import { listarPacientes } from '../../api/pacientes';
 import { addDays, toIsoDate } from '../../domain/agenda';
 import { calculateEndTime } from '../../utils/timeUtils';
@@ -56,6 +56,7 @@ export default function NovoAgendamentoModal({
   professionals = [],
   procedures = [],
   partnerships = [],
+  disponibilidades = [],
   initialData = null,
   mode = 'create',
 }) {
@@ -144,6 +145,24 @@ export default function NovoAgendamentoModal({
     () => procedures.find((item) => String(item.id) === String(form.procedureId)),
     [procedures, form.procedureId],
   );
+
+  const overlappingAvailability = useMemo(() => {
+    if (!form.professionalId || !form.date || !form.startTime || !form.endTime) return null;
+    return disponibilidades.find(
+      (bloco) =>
+        String(bloco.doctorId) === String(form.professionalId)
+        && bloco.date === form.date
+        && form.startTime < bloco.endTime
+        && form.endTime > bloco.startTime,
+    ) || null;
+  }, [disponibilidades, form.professionalId, form.date, form.startTime, form.endTime]);
+
+  useEffect(() => {
+    if (!isOpen || mode !== 'create') return;
+    if (overlappingAvailability?.partnershipId && !form.partnershipId) {
+      setForm((current) => ({ ...current, partnershipId: String(overlappingAvailability.partnershipId) }));
+    }
+  }, [isOpen, mode, overlappingAvailability?.partnershipId, form.partnershipId]);
 
   if (!isOpen) return null;
 
@@ -312,6 +331,22 @@ export default function NovoAgendamentoModal({
             <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-900 flex items-center space-x-2 text-xs font-semibold">
               <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
               <span>O horário de término deve ser posterior ao início.</span>
+            </div>
+          )}
+
+          {overlappingAvailability && (
+            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-950 flex items-start space-x-2 text-xs">
+              <MapPin className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700" />
+              <div>
+                <p className="font-bold">
+                  Agenda aberta para {overlappingAvailability.city}/{overlappingAvailability.state} ({overlappingAvailability.startTime}–{overlappingAvailability.endTime})
+                </p>
+                <p className="text-[11px] text-emerald-800 mt-0.5">
+                  {overlappingAvailability.partnership
+                    ? `Exclusivo para a parceria ${overlappingAvailability.partnership}.`
+                    : `Selecione uma parceria cadastrada em ${overlappingAvailability.city}/${overlappingAvailability.state} para agendar neste horário.`}
+                </p>
+              </div>
             </div>
           )}
 

@@ -350,6 +350,9 @@ begin
         Exit;
       end;
 
+      if LBody.GetValue('criado_por') = nil then
+        LBody.AddPair('criado_por', TJSONNumber.Create(UsuarioIdAutenticado(Req)));
+
       LIdGerado := Service.Criar(LBody);
       Res.Send<TJSONObject>(TResponseUtils.Success('Agendamento criado com sucesso', IdJson(LIdGerado)))
         .Status(THTTPStatus.Created);

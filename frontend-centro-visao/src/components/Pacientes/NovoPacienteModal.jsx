@@ -10,7 +10,7 @@ import OrigemPacienteSelect from './components/OrigemPacienteSelect';
 
 const INITIAL_FORM = {
   name: '', socialName: '', birthDate: '', gender: '', occupation: '', origin: '', phone: '', cpf: '',
-  address: '', city: '', state: '', responsibleName: '', responsibleCpf: '',
+  address: '', city: '', state: '', responsibleName: '', responsibleCpf: '', observations: '',
   photo: '',
 };
 
@@ -415,6 +415,22 @@ export default function NovoPacienteModal({ isOpen, onClose, onSaveAndAttend }) 
                 />
               </div>
             </div>
+          </div>
+          <div className="pt-3.5 border-t border-slate-100">
+            <div className="flex items-center justify-between mb-1">
+              <label className="clinical-label mb-0">Observações</label>
+              <span className="text-[10px] font-mono text-slate-400">
+                {(form.observations || '').length}/5000
+              </span>
+            </div>
+            <textarea
+              rows={3}
+              maxLength={5000}
+              value={form.observations}
+              onChange={(event) => updateField('observations', event.target.value)}
+              className="clinical-input p-2.5 font-medium"
+              placeholder="Informações adicionais sobre o paciente (opcional)..."
+            />
           </div>
         </div>
 

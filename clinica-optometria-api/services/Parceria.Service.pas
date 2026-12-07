@@ -30,6 +30,7 @@ uses
   System.StrUtils,
   UnitConnection.Model.Interfaces,
   UnitDatabase,
+  UnitFunctions,
   UnitParceria.Model;
 
 function Texto(const ADados: TJSONObject; const AChave: string): string;
@@ -51,6 +52,9 @@ begin
 end;
 
 function ParceriaJson(ADataSet: TDataSet): TJSONObject;
+var
+  LFieldPortalAtivo: TField;
+  LFieldUsuarios: TField;
 begin
   Result := TJSONObject.Create;
   Result.AddPair('id', TJSONNumber.Create(ADataSet.FieldByName('PAR_ID').AsInteger));
@@ -63,17 +67,98 @@ begin
   Result.AddPair('cidade', Trim(ADataSet.FieldByName('PAR_CIDADE').AsString));
   Result.AddPair('estado', Trim(ADataSet.FieldByName('PAR_UF').AsString));
   Result.AddPair('ativo', TJSONBool.Create(ADataSet.FieldByName('PAR_ATIVO').AsInteger = 1));
+  LFieldPortalAtivo := ADataSet.FindField('PORTAL_ATIVO');
+  if Assigned(LFieldPortalAtivo) then
+    Result.AddPair('portal_ativo', TJSONBool.Create(LFieldPortalAtivo.AsInteger = 1))
+  else
+    Result.AddPair('portal_ativo', TJSONBool.Create(False));
+  LFieldUsuarios := ADataSet.FindField('PORTAL_USUARIOS_ATIVOS');
+  if Assigned(LFieldUsuarios) then
+    Result.AddPair('portal_usuarios_ativos', TJSONNumber.Create(LFieldUsuarios.AsInteger))
+  else
+    Result.AddPair('portal_usuarios_ativos', TJSONNumber.Create(0));
+end;
+
+procedure GarantirCampoParceria(const ACampo, ATipo: string);
+var
+  LQuery: iQuery;
+begin
+  LQuery := TDatabase.Query;
+  LQuery.Clear;
+  LQuery.Add('SELECT COUNT(*) AS TOTAL FROM RDB$RELATION_FIELDS ');
+  LQuery.Add('WHERE TRIM(RDB$RELATION_NAME) = ''PARCERIAS'' ');
+  LQuery.Add('AND TRIM(RDB$FIELD_NAME) = :CAMPO');
+  LQuery.AddParam('CAMPO', UpperCase(Trim(ACampo)));
+  LQuery.Open;
+  if LQuery.DataSet.FieldByName('TOTAL').AsInteger = 0 then
+  begin
+    LQuery.Clear;
+    LQuery.Add(Format('ALTER TABLE PARCERIAS ADD %s %s', [Trim(ACampo), Trim(ATipo)]));
+    LQuery.ExecSQL;
+  end;
+end;
+
+function LerTextoSeguro(AField: TField): string;
+var
+  LBytes: TBytes;
+begin
+  Result := '';
+  if (not Assigned(AField)) or AField.IsNull then
+    Exit;
+  LBytes := AField.AsBytes;
+  if Length(LBytes) = 0 then
+    Exit(Trim(AField.AsString));
+  try
+    Result := TEncoding.UTF8.GetString(LBytes);
+    if Pos(Char($FFFD), Result) > 0 then
+      Result := TEncoding.Default.GetString(LBytes);
+  except
+    on EEncodingError do
+      Result := TEncoding.Default.GetString(LBytes);
+  end;
+  Result := Trim(Result);
 end;
 
 class procedure TParceriaService.Inicializar;
 var
   LModel: TModelParceria;
+  LQuery: iQuery;
+  LUpdate: iQuery;
+  LId: Integer;
+  LCidadeTexto, LCidadeNorm: string;
 begin
   LModel := TModelParceria.Create(TDatabase.Connection);
   try
     LModel.CriaTabela;
   finally
     LModel.Free;
+  end;
+
+  GarantirCampoParceria('PAR_CIDADE_NORM', 'VARCHAR(100)');
+
+  LQuery := TDatabase.Query;
+  LQuery.Clear;
+  LQuery.Add('SELECT PAR_ID, PAR_CIDADE, PAR_CIDADE_NORM FROM PARCERIAS ');
+  LQuery.Add('WHERE PAR_CIDADE IS NOT NULL');
+  LQuery.Open;
+  while not LQuery.DataSet.Eof do
+  begin
+    if Trim(LQuery.DataSet.FieldByName('PAR_CIDADE_NORM').AsString) = '' then
+    begin
+      LCidadeTexto := LerTextoSeguro(LQuery.DataSet.FieldByName('PAR_CIDADE'));
+      if LCidadeTexto <> '' then
+      begin
+        LId := LQuery.DataSet.FieldByName('PAR_ID').AsInteger;
+        LCidadeNorm := NormalizarTextoBusca(LCidadeTexto);
+        LUpdate := TDatabase.Query;
+        LUpdate.Clear;
+        LUpdate.Add('UPDATE PARCERIAS SET PAR_CIDADE_NORM = :NORM WHERE PAR_ID = :ID');
+        LUpdate.AddParam('NORM', LCidadeNorm);
+        LUpdate.AddParam('ID', LId);
+        LUpdate.ExecSQL;
+      end;
+    end;
+    LQuery.DataSet.Next;
   end;
 end;
 
@@ -144,21 +229,25 @@ begin
     raise EParceriaValidacao.Create('Status invalido');
   LQuery := TDatabase.Query;
   LQuery.Clear;
-  LQuery.Add('SELECT PAR_ID, PAR_NOME, PAR_CNPJ, PAR_TELEFONE, PAR_EMAIL, ');
-  LQuery.Add('PAR_RESPONSAVEL, PAR_ENDERECO, PAR_CIDADE, PAR_UF, PAR_ATIVO ');
-  LQuery.Add('FROM PARCERIAS WHERE 1 = 1 ');
+  LQuery.Add('SELECT P.PAR_ID, P.PAR_NOME, P.PAR_CNPJ, P.PAR_TELEFONE, P.PAR_EMAIL, ');
+  LQuery.Add('P.PAR_RESPONSAVEL, P.PAR_ENDERECO, P.PAR_CIDADE, P.PAR_UF, P.PAR_ATIVO, ');
+  LQuery.Add('COALESCE(PC.PCO_PORTAL_ATIVO, 0) AS PORTAL_ATIVO, ');
+  LQuery.Add('(SELECT COUNT(*) FROM PARCERIA_USUARIOS PU WHERE PU.PUS_PARCERIA_ID = P.PAR_ID AND PU.PUS_ATIVO = 1) AS PORTAL_USUARIOS_ATIVOS ');
+  LQuery.Add('FROM PARCERIAS P ');
+  LQuery.Add('LEFT JOIN PARCERIA_CONFIG PC ON PC.PCO_PARCERIA_ID = P.PAR_ID ');
+  LQuery.Add('WHERE 1 = 1 ');
   if Trim(ABusca) <> '' then
   begin
-    LQuery.Add('AND (UPPER(PAR_NOME) LIKE UPPER(:BUSCA) OR PAR_CNPJ LIKE :BUSCA ');
-    LQuery.Add('OR UPPER(COALESCE(PAR_RESPONSAVEL, '''')) LIKE UPPER(:BUSCA) ');
-    LQuery.Add('OR UPPER(COALESCE(PAR_CIDADE, '''')) LIKE UPPER(:BUSCA)) ');
+    LQuery.Add('AND (UPPER(P.PAR_NOME) LIKE UPPER(:BUSCA) OR P.PAR_CNPJ LIKE :BUSCA ');
+    LQuery.Add('OR UPPER(COALESCE(P.PAR_RESPONSAVEL, '''')) LIKE UPPER(:BUSCA) ');
+    LQuery.Add('OR UPPER(COALESCE(P.PAR_CIDADE, '''')) LIKE UPPER(:BUSCA)) ');
     LQuery.AddParam('BUSCA', '%' + Trim(ABusca) + '%');
   end;
   if LStatus = 'ativo' then
-    LQuery.Add('AND PAR_ATIVO = 1 ')
+    LQuery.Add('AND P.PAR_ATIVO = 1 ')
   else if LStatus = 'inativo' then
-    LQuery.Add('AND PAR_ATIVO = 0 ');
-  LQuery.Add('ORDER BY PAR_NOME');
+    LQuery.Add('AND P.PAR_ATIVO = 0 ');
+  LQuery.Add('ORDER BY P.PAR_NOME');
   LQuery.Open;
   while not LQuery.DataSet.Eof do
   begin
@@ -180,9 +269,13 @@ begin
     raise EParceriaValidacao.Create('Parceria invalida');
   LQuery := TDatabase.Query;
   LQuery.Clear;
-  LQuery.Add('SELECT PAR_ID, PAR_NOME, PAR_CNPJ, PAR_TELEFONE, PAR_EMAIL, ');
-  LQuery.Add('PAR_RESPONSAVEL, PAR_ENDERECO, PAR_CIDADE, PAR_UF, PAR_ATIVO ');
-  LQuery.Add('FROM PARCERIAS WHERE PAR_ID = :ID');
+  LQuery.Add('SELECT P.PAR_ID, P.PAR_NOME, P.PAR_CNPJ, P.PAR_TELEFONE, P.PAR_EMAIL, ');
+  LQuery.Add('P.PAR_RESPONSAVEL, P.PAR_ENDERECO, P.PAR_CIDADE, P.PAR_UF, P.PAR_ATIVO, ');
+  LQuery.Add('COALESCE(PC.PCO_PORTAL_ATIVO, 0) AS PORTAL_ATIVO, ');
+  LQuery.Add('(SELECT COUNT(*) FROM PARCERIA_USUARIOS PU WHERE PU.PUS_PARCERIA_ID = P.PAR_ID AND PU.PUS_ATIVO = 1) AS PORTAL_USUARIOS_ATIVOS ');
+  LQuery.Add('FROM PARCERIAS P ');
+  LQuery.Add('LEFT JOIN PARCERIA_CONFIG PC ON PC.PCO_PARCERIA_ID = P.PAR_ID ');
+  LQuery.Add('WHERE P.PAR_ID = :ID');
   LQuery.AddParam('ID', AId);
   LQuery.Open;
   if LQuery.DataSet.IsEmpty then
@@ -206,6 +299,7 @@ begin
     LModel.Endereco := Texto(ADados, 'endereco');
     LModel.Cidade := Texto(ADados, 'cidade');
     LModel.Uf := UpperCase(Texto(ADados, 'estado'));
+    LModel.CidadeNorm := NormalizarTextoBusca(LModel.Cidade);
     LModel.Ativo := 1;
     LModel.SalvaNoBanco(1);
     Result := ObterPorId(LModel.Id);
@@ -235,6 +329,7 @@ begin
     LModel.Endereco := Texto(ADados, 'endereco');
     LModel.Cidade := Texto(ADados, 'cidade');
     LModel.Uf := UpperCase(Texto(ADados, 'estado'));
+    LModel.CidadeNorm := NormalizarTextoBusca(LModel.Cidade);
     LModel.SalvaNoBanco(1);
     Result := ObterPorId(AId);
   finally

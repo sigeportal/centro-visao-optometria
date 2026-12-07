@@ -20,6 +20,7 @@ type
     FData: TDateTime;
     FFinalizadaEm: TDateTime;
     FOrigem: string;
+    FParceriaId: Integer;
     FCriadoEm: TDateTime;
     FCriadoPor: Integer;
     FObservacoes: string;
@@ -50,6 +51,9 @@ type
 
     [TCampo('CON_ORIGEM', 'VARCHAR(30)')]
     property Origem: string read FOrigem write FOrigem;
+
+    [TCampo('CON_PARCERIA_ID', 'INTEGER')]
+    property ParceriaId: Integer read FParceriaId write FParceriaId;
 
     [TCampo('CON_CRIADO_EM', 'TIMESTAMP')]
     property CriadoEm: TDateTime read FCriadoEm write FCriadoEm;
