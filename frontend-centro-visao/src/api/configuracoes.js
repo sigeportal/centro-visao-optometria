@@ -33,6 +33,40 @@ export async function atualizarStatusParceria(id, ativo) {
   return response.data?.data || {};
 }
 
+export async function obterPortalParceria(parceriaId, options = {}) {
+  const response = await api.get(`/v1/configuracoes/parcerias/${parceriaId}/portal`, { signal: options.signal });
+  return response.data?.data || {};
+}
+
+export async function salvarPortalParceria(parceriaId, payload) {
+  const response = await api.put(`/v1/configuracoes/parcerias/${parceriaId}/portal`, payload);
+  return response.data?.data || {};
+}
+
+export async function listarUsuariosParceria(parceriaId, options = {}) {
+  return arrayData(await api.get(`/v1/configuracoes/parcerias/${parceriaId}/usuarios`, { signal: options.signal }));
+}
+
+export async function criarUsuarioParceria(parceriaId, payload) {
+  const response = await api.post(`/v1/configuracoes/parcerias/${parceriaId}/usuarios`, payload);
+  return response.data?.data || {};
+}
+
+export async function atualizarUsuarioParceria(parceriaId, usuarioId, payload) {
+  const response = await api.put(`/v1/configuracoes/parcerias/${parceriaId}/usuarios/${usuarioId}`, payload);
+  return response.data?.data || {};
+}
+
+export async function atualizarStatusUsuarioParceria(parceriaId, usuarioId, ativo) {
+  const response = await api.patch(`/v1/configuracoes/parcerias/${parceriaId}/usuarios/${usuarioId}/ativo`, { ativo });
+  return response.data?.data || {};
+}
+
+export async function redefinirSenhaUsuarioParceria(parceriaId, usuarioId, payload) {
+  const response = await api.post(`/v1/configuracoes/parcerias/${parceriaId}/usuarios/${usuarioId}/redefinir-senha`, payload);
+  return response.data?.data || {};
+}
+
 export async function listarProcedimentos(params = {}, options = {}) {
   return arrayData(await api.get('/v1/configuracoes/procedimentos', { params, signal: options.signal }));
 }

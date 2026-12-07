@@ -56,3 +56,41 @@ export async function iniciarAtendimento(id) {
   const response = await api.post(`/v1/agenda/${id}/iniciar-atendimento`);
   return response.data?.data;
 }
+
+export async function listarDisponibilidadesAgenda(params = {}, options = {}) {
+  const response = await api.get('/v1/agenda/disponibilidades', {
+    params,
+    signal: options.signal,
+  });
+  return Array.isArray(response.data?.data) ? response.data.data : [];
+}
+
+export async function criarDisponibilidadeAgenda(payload) {
+  const response = await api.post('/v1/agenda/disponibilidades', payload);
+  return response.data?.data;
+}
+
+export async function obterImpactoCancelamentoBloco(id) {
+  const response = await api.post(`/v1/agenda/disponibilidades/${id}/impacto-cancelamento`);
+  return response.data?.data;
+}
+
+export async function cancelarDisponibilidadeAgenda(id, motivo = '') {
+  const response = await api.post(`/v1/agenda/disponibilidades/${id}/cancelar`, { motivo });
+  return response.data?.data;
+}
+
+export async function obterImpactoPausaBloco(id, payload) {
+  const response = await api.post(`/v1/agenda/disponibilidades/${id}/pausas/impacto`, payload);
+  return response.data?.data;
+}
+
+export async function criarPausaBloco(id, payload) {
+  const response = await api.post(`/v1/agenda/disponibilidades/${id}/pausas`, payload);
+  return response.data?.data;
+}
+
+export async function removerPausaBloco(id, pausaId) {
+  const response = await api.delete(`/v1/agenda/disponibilidades/${id}/pausas/${pausaId}`);
+  return response.data?.data;
+}

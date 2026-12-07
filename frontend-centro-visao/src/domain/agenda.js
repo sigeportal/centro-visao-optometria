@@ -195,10 +195,40 @@ export function adaptAppointment(item) {
     priority: item.prioridade || 'normal',
     partnershipId: item.parceria_id ? String(item.parceria_id) : null,
     partnership: item.parceria || (item.parceria_id ? `Parceria #${item.parceria_id}` : 'Não informada'),
+    origin: item.origem || 'clinica',
+    isPartnerPortal: item.origem === 'portal_parceiro',
+    disponibilidadeId: item.disponibilidade_id ? Number(item.disponibilidade_id) : 0,
+    partnerUserName: item.parceiro_usuario || '',
+    cancelReason: item.motivo_cancelamento || '',
     observations: item.observacao || '',
     paymentStatus: 'Não informado',
     createdAt: parseApiDateTime(item.criado_em),
     createdBy: item.criado_por || null,
+  };
+}
+
+export function adaptDisponibilidade(item) {
+  if (!item) return null;
+  return {
+    id: String(item.id),
+    doctorId: item.profissional_id ? String(item.profissional_id) : '',
+    doctor: item.profissional || 'Profissional não informado',
+    date: String(item.data || '').slice(0, 10),
+    startTime: item.hora_inicio || '08:00',
+    endTime: item.hora_fim || '18:00',
+    city: item.cidade || '',
+    state: item.estado || '',
+    partnershipId: item.parceria_id ? Number(item.parceria_id) : 0,
+    partnership: item.parceria || '',
+    status: item.status || 'aberta',
+    observations: item.observacao || '',
+    pauses: Array.isArray(item.pausas) ? item.pausas.map((p) => ({
+      id: String(p.id),
+      startTime: p.hora_inicio,
+      endTime: p.hora_fim,
+      reason: p.motivo || '',
+    })) : [],
+    activeAppointmentsCount: Number(item.total_agendamentos_ativos || 0),
   };
 }
 

@@ -7,6 +7,8 @@ uses
 
 function ObterPorta(const ADefault: Integer = 9000): Integer;
 function SomenteNumeros(const ATexto: string): string;
+function NormalizarTextoBusca(const ATexto: string): string;
+function ValidarCPF(const ACpf: string): Boolean;
 function TryParseClinicDateTime(const AValue: string; out AResult: TDateTime): Boolean;
 function FormatClinicDateISO(const AValue: TDateTime; ADateOnly: Boolean = False): string;
 
@@ -37,6 +39,94 @@ begin
     if CharInSet(ATexto[I], ['0'..'9']) then
       Result := Result + ATexto[I];
   end;
+end;
+
+function NormalizarTextoBusca(const ATexto: string): string;
+var
+  I: Integer;
+  LChar: Char;
+  LUpper: string;
+  LAnteriorEspaco: Boolean;
+begin
+  Result := '';
+  LUpper := Trim(ATexto);
+  if LUpper = '' then
+    Exit;
+
+  LAnteriorEspaco := False;
+  for I := 1 to Length(LUpper) do
+  begin
+    LChar := LUpper[I];
+    case Ord(LChar) of
+      $00E1, $00E0, $00E2, $00E3, $00E4, $00C1, $00C0, $00C2, $00C3, $00C4: LChar := 'A';
+      $00E9, $00E8, $00EA, $00EB, $00C9, $00C8, $00CA, $00CB: LChar := 'E';
+      $00ED, $00EC, $00EE, $00EF, $00CD, $00CC, $00CE, $00CF: LChar := 'I';
+      $00F3, $00F2, $00F4, $00F5, $00F6, $00D3, $00D2, $00D4, $00D5, $00D6: LChar := 'O';
+      $00FA, $00F9, $00FB, $00FC, $00DA, $00D9, $00DB, $00DC: LChar := 'U';
+      $00E7, $00C7: LChar := 'C';
+      $00F1, $00D1: LChar := 'N';
+    end;
+
+    if CharInSet(LChar, [' ', #9, #10, #13]) then
+    begin
+      if not LAnteriorEspaco then
+      begin
+        Result := Result + ' ';
+        LAnteriorEspaco := True;
+      end;
+    end
+    else
+    begin
+      Result := Result + UpperCase(LChar);
+      LAnteriorEspaco := False;
+    end;
+  end;
+  Result := Trim(Result);
+end;
+
+function ValidarCPF(const ACpf: string): Boolean;
+var
+  LDigitos: string;
+  I, LSoma, LResto, LDig1, LDig2: Integer;
+  LTodosIguais: Boolean;
+begin
+  Result := False;
+  LDigitos := SomenteNumeros(ACpf);
+  if Length(LDigitos) <> 11 then
+    Exit;
+
+  LTodosIguais := True;
+  for I := 2 to 11 do
+  begin
+    if LDigitos[I] <> LDigitos[1] then
+    begin
+      LTodosIguais := False;
+      Break;
+    end;
+  end;
+  if LTodosIguais then
+    Exit;
+
+  LSoma := 0;
+  for I := 1 to 9 do
+    LSoma := LSoma + (Ord(LDigitos[I]) - Ord('0')) * (11 - I);
+  LResto := (LSoma * 10) mod 11;
+  if LResto >= 10 then
+    LResto := 0;
+  LDig1 := LResto;
+
+  if LDig1 <> (Ord(LDigitos[10]) - Ord('0')) then
+    Exit;
+
+  LSoma := 0;
+  for I := 1 to 10 do
+    LSoma := LSoma + (Ord(LDigitos[I]) - Ord('0')) * (12 - I);
+  LResto := (LSoma * 10) mod 11;
+  if LResto >= 10 then
+    LResto := 0;
+  LDig2 := LResto;
+
+  Result := LDig2 = (Ord(LDigitos[11]) - Ord('0'));
 end;
 
 function HasExplicitTimezone(const ATrimmed: string): Boolean;

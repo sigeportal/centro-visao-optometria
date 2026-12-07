@@ -21,6 +21,7 @@ type
     function ObterProcedimentoAtivo(AProcedimentoId: Integer): string;
     procedure ValidarParceriaAtiva(AParceriaId: Integer);
     procedure ValidarConflito(AIdIgnorar, AProfissionalId: Integer; const AProfissional: string; const AInicio, AFim: TDateTime);
+    procedure ValidarDisponibilidadeEPausa(AProfissionalId, AParceriaId: Integer; const AInicio, AFim: TDateTime; out ADisponibilidadeId: Integer);
     function BuscarAgendamento(AId: Integer): TModelAgendamento;
     function NormalizarStatus(const AStatus: string): string;
     function TransicaoStatusPermitida(const AAtual, ANovo: string): Boolean;
@@ -45,6 +46,7 @@ uses
   System.DateUtils,
   System.StrUtils,
   FireDAC.Comp.Client,
+  UnitConnection.Model.Interfaces,
   UnitDatabase,
   UnitConstants,
   UnitFunctions,
@@ -114,6 +116,25 @@ begin
   end;
 end;
 
+procedure GarantirCampoAgendamento(const ACampo, ATipo: string);
+var
+  LQuery: iQuery;
+begin
+  LQuery := TDatabase.Query;
+  LQuery.Clear;
+  LQuery.Add('SELECT COUNT(*) AS TOTAL FROM RDB$RELATION_FIELDS ');
+  LQuery.Add('WHERE TRIM(RDB$RELATION_NAME) = ''AGENDAMENTOS'' ');
+  LQuery.Add('AND TRIM(RDB$FIELD_NAME) = :CAMPO');
+  LQuery.AddParam('CAMPO', UpperCase(Trim(ACampo)));
+  LQuery.Open;
+  if LQuery.DataSet.FieldByName('TOTAL').AsInteger = 0 then
+  begin
+    LQuery.Clear;
+    LQuery.Add(Format('ALTER TABLE AGENDAMENTOS ADD %s %s', [Trim(ACampo), Trim(ATipo)]));
+    LQuery.ExecSQL;
+  end;
+end;
+
 procedure TAgendaService.GarantirTabelas;
 var
   LAgendamento: TModelAgendamento;
@@ -132,6 +153,11 @@ begin
   finally
     LFinanceiro.Free;
   end;
+
+  GarantirCampoAgendamento('AGD_ORIGEM', 'VARCHAR(30)');
+  GarantirCampoAgendamento('AGD_DISPONIBILIDADE_ID', 'INTEGER');
+  GarantirCampoAgendamento('AGD_PARCEIRO_USUARIO_ID', 'INTEGER');
+  GarantirCampoAgendamento('AGD_MOTIVO_CANCELAMENTO', 'VARCHAR(255)');
 
   MigrarStatusFilaEspera;
 end;
@@ -372,6 +398,114 @@ begin
   end;
 end;
 
+procedure TAgendaService.ValidarDisponibilidadeEPausa(AProfissionalId, AParceriaId: Integer;
+  const AInicio, AFim: TDateTime; out ADisponibilidadeId: Integer);
+var
+  LIndiceConexao: Integer;
+  LConn: TFDConnection;
+  LQuery: TFDQuery;
+  LDataAgd: TDate;
+  LIniHHMM, LFimHHMM: string;
+  LBlocoParceriaId: Integer;
+  LCidade, LUf, LCidadeNorm, LBlocoIni, LBlocoFim, LParceriaNome: string;
+begin
+  ADisponibilidadeId := 0;
+  if AProfissionalId <= 0 then
+    Exit;
+
+  LDataAgd := DateOf(AInicio);
+  LIniHHMM := FormatDateTime('hh:nn', AInicio);
+  LFimHHMM := FormatDateTime('hh:nn', AFim);
+  if DateOf(AFim) > LDataAgd then
+    LFimHHMM := '23:59';
+
+  LIndiceConexao := TDatabase.Connection.Connected;
+  try
+    LConn := TFDConnection(TDatabase.Connection.GetListaConexoes[LIndiceConexao]);
+    LQuery := TFDQuery.Create(nil);
+    try
+      LQuery.Connection := LConn;
+      LQuery.SQL.Text :=
+        'SELECT FIRST 1 D.ADI_ID, D.ADI_HORA_INICIO, D.ADI_HORA_FIM, ' +
+        'D.ADI_CIDADE, D.ADI_UF, D.ADI_CIDADE_NORM, ' +
+        'COALESCE(D.ADI_PARCERIA_ID, 0) AS ADI_PARCERIA_ID, ' +
+        'COALESCE(PA.PAR_NOME, '''') AS PAR_NOME ' +
+        'FROM AGENDA_DISPONIBILIDADE D ' +
+        'LEFT JOIN PARCERIAS PA ON PA.PAR_ID = D.ADI_PARCERIA_ID ' +
+        'WHERE D.ADI_PROFISSIONAL_ID = :PROF_ID ' +
+        '  AND D.ADI_DATA = :DATA ' +
+        '  AND LOWER(TRIM(D.ADI_STATUS)) = ''aberta'' ' +
+        '  AND (:INICIO < D.ADI_HORA_FIM AND :FIM > D.ADI_HORA_INICIO) ' +
+        'ORDER BY D.ADI_HORA_INICIO';
+      LQuery.ParamByName('PROF_ID').AsInteger := AProfissionalId;
+      LQuery.ParamByName('DATA').AsDate := LDataAgd;
+      LQuery.ParamByName('INICIO').AsString := LIniHHMM;
+      LQuery.ParamByName('FIM').AsString := LFimHHMM;
+      LQuery.Open;
+
+      if LQuery.IsEmpty then
+        Exit;
+
+      ADisponibilidadeId := LQuery.FieldByName('ADI_ID').AsInteger;
+      LBlocoIni := Trim(LQuery.FieldByName('ADI_HORA_INICIO').AsString);
+      LBlocoFim := Trim(LQuery.FieldByName('ADI_HORA_FIM').AsString);
+      LCidade := Trim(LQuery.FieldByName('ADI_CIDADE').AsString);
+      LUf := Trim(LQuery.FieldByName('ADI_UF').AsString);
+      LCidadeNorm := Trim(LQuery.FieldByName('ADI_CIDADE_NORM').AsString);
+      LBlocoParceriaId := LQuery.FieldByName('ADI_PARCERIA_ID').AsInteger;
+      LParceriaNome := Trim(LQuery.FieldByName('PAR_NOME').AsString);
+
+      LQuery.Close;
+      LQuery.SQL.Text :=
+        'SELECT FIRST 1 ADP_HORA_INICIO, ADP_HORA_FIM, COALESCE(ADP_MOTIVO, '''') AS ADP_MOTIVO ' +
+        'FROM AGENDA_DISPONIBILIDADE_PAUSAS ' +
+        'WHERE ADP_DISPONIBILIDADE_ID = :ADI_ID AND ADP_ATIVO = 1 ' +
+        '  AND (:INICIO < ADP_HORA_FIM AND :FIM > ADP_HORA_INICIO)';
+      LQuery.ParamByName('ADI_ID').AsInteger := ADisponibilidadeId;
+      LQuery.ParamByName('INICIO').AsString := LIniHHMM;
+      LQuery.ParamByName('FIM').AsString := LFimHHMM;
+      LQuery.Open;
+      if not LQuery.IsEmpty then
+        raise EAgendaValidacao.Create(Format(
+          'Horario reservado para pausa (%s as %s%s)',
+          [Trim(LQuery.FieldByName('ADP_HORA_INICIO').AsString),
+           Trim(LQuery.FieldByName('ADP_HORA_FIM').AsString),
+           IfThen(Trim(LQuery.FieldByName('ADP_MOTIVO').AsString) <> '',
+             ' - ' + Trim(LQuery.FieldByName('ADP_MOTIVO').AsString), '')]));
+
+      if AParceriaId <= 0 then
+        raise EAgendaValidacao.Create(Format(
+          'Profissional possui agenda aberta para %s/%s (%s as %s). Selecione uma parceria compativel ou outro horario.',
+          [LCidade, LUf, LBlocoIni, LBlocoFim]));
+
+      if (LBlocoParceriaId > 0) and (AParceriaId <> LBlocoParceriaId) then
+        raise EAgendaValidacao.Create(Format(
+          'Periodo reservado exclusivamente para a otica %s (%s/%s).',
+          [LParceriaNome, LCidade, LUf]));
+
+      if LBlocoParceriaId = 0 then
+      begin
+        LQuery.Close;
+        LQuery.SQL.Text :=
+          'SELECT PAR_NOME, PAR_CIDADE, PAR_UF, PAR_CIDADE_NORM ' +
+          'FROM PARCERIAS WHERE PAR_ID = :PAR_ID';
+        LQuery.ParamByName('PAR_ID').AsInteger := AParceriaId;
+        LQuery.Open;
+        if LQuery.IsEmpty or
+           (not SameText(Trim(LQuery.FieldByName('PAR_CIDADE_NORM').AsString), LCidadeNorm)) or
+           (not SameText(Trim(LQuery.FieldByName('PAR_UF').AsString), LUf)) then
+          raise EAgendaValidacao.Create(Format(
+            'Este periodo esta aberto apenas para parcerias de %s/%s.',
+            [LCidade, LUf]));
+      end;
+    finally
+      LQuery.Free;
+    end;
+  finally
+    TDatabase.Connection.Disconnected(LIndiceConexao);
+  end;
+end;
+
 function TAgendaService.BuscarAgendamento(AId: Integer): TModelAgendamento;
 begin
   Result := TModelAgendamento.Create(TDatabase.Connection);
@@ -417,10 +551,14 @@ begin
         'A.AGD_PROCEDIMENTO_ID AS PROCEDIMENTO_ID, A.AGD_PROCEDIMENTO AS PROCEDIMENTO, ' +
         'A.AGD_INICIO AS INICIO, A.AGD_FIM AS FIM, A.AGD_STATUS AS STATUS, ' +
         'A.AGD_PRIORIDADE AS PRIORIDADE, A.AGD_PARCERIA_ID AS PARCERIA_ID, PA.PAR_NOME AS PARCERIA, ' +
+        'COALESCE(A.AGD_ORIGEM, ''clinica'') AS ORIGEM, COALESCE(A.AGD_DISPONIBILIDADE_ID, 0) AS DISPONIBILIDADE_ID, ' +
+        'COALESCE(A.AGD_PARCEIRO_USUARIO_ID, 0) AS PARCEIRO_USUARIO_ID, PU.PUS_NOME AS PARCEIRO_USUARIO, ' +
+        'A.AGD_MOTIVO_CANCELAMENTO AS MOTIVO_CANCELAMENTO, ' +
         'A.AGD_OBSERVACAO AS OBSERVACAO, A.AGD_CRIADO_EM AS CRIADO_EM, A.AGD_CRIADO_POR AS CRIADO_POR ' +
         'FROM AGENDAMENTOS A ' +
         'JOIN PACIENTES P ON P.PAC_ID = A.AGD_PACIENTE_ID ' +
         'LEFT JOIN PARCERIAS PA ON PA.PAR_ID = A.AGD_PARCERIA_ID ' +
+        'LEFT JOIN PARCERIA_USUARIOS PU ON PU.PUS_ID = A.AGD_PARCEIRO_USUARIO_ID ' +
         LWhere +
         'ORDER BY A.AGD_INICIO';
 
@@ -476,10 +614,14 @@ begin
         'A.AGD_PROCEDIMENTO_ID AS PROCEDIMENTO_ID, A.AGD_PROCEDIMENTO AS PROCEDIMENTO, ' +
         'A.AGD_INICIO AS INICIO, A.AGD_FIM AS FIM, A.AGD_STATUS AS STATUS, ' +
         'A.AGD_PRIORIDADE AS PRIORIDADE, A.AGD_PARCERIA_ID AS PARCERIA_ID, PA.PAR_NOME AS PARCERIA, ' +
+        'COALESCE(A.AGD_ORIGEM, ''clinica'') AS ORIGEM, COALESCE(A.AGD_DISPONIBILIDADE_ID, 0) AS DISPONIBILIDADE_ID, ' +
+        'COALESCE(A.AGD_PARCEIRO_USUARIO_ID, 0) AS PARCEIRO_USUARIO_ID, PU.PUS_NOME AS PARCEIRO_USUARIO, ' +
+        'A.AGD_MOTIVO_CANCELAMENTO AS MOTIVO_CANCELAMENTO, ' +
         'A.AGD_OBSERVACAO AS OBSERVACAO, A.AGD_CRIADO_EM AS CRIADO_EM, A.AGD_CRIADO_POR AS CRIADO_POR ' +
         'FROM AGENDAMENTOS A ' +
         'JOIN PACIENTES P ON P.PAC_ID = A.AGD_PACIENTE_ID ' +
         'LEFT JOIN PARCERIAS PA ON PA.PAR_ID = A.AGD_PARCERIA_ID ' +
+        'LEFT JOIN PARCERIA_USUARIOS PU ON PU.PUS_ID = A.AGD_PARCEIRO_USUARIO_ID ' +
         'WHERE A.AGD_ID = :ID';
       LQuery.ParamByName('ID').AsInteger := AId;
       LQuery.Open;
@@ -506,7 +648,7 @@ end;
 function TAgendaService.Criar(AData: TJSONObject): Integer;
 var
   LAgendamento: TModelAgendamento;
-  LPacienteId, LProfissionalId, LProcedimentoId, LParceriaId: Integer;
+  LPacienteId, LProfissionalId, LProcedimentoId, LParceriaId, LDisponibilidadeId: Integer;
   LProfissional, LProcedimento, LData, LHoraInicio, LHoraFim, LStatus: string;
   LInicio, LFim: TDateTime;
 begin
@@ -543,7 +685,12 @@ begin
   ValidarHorario(LInicio, LFim);
   ValidarPacienteAtivo(LPacienteId);
   if LStatus <> 'fila_espera' then
-    ValidarConflito(0, LProfissionalId, LProfissional, LInicio, LFim);
+    begin
+      ValidarConflito(0, LProfissionalId, LProfissional, LInicio, LFim);
+      ValidarDisponibilidadeEPausa(LProfissionalId, LParceriaId, LInicio, LFim, LDisponibilidadeId);
+    end
+    else
+      LDisponibilidadeId := 0;
 
   LAgendamento := TModelAgendamento.Create(TDatabase.Connection);
   try
@@ -558,6 +705,10 @@ begin
     LAgendamento.Status := LStatus;
     LAgendamento.Prioridade := JsonString(AData, 'prioridade', 'normal');
     LAgendamento.ParceriaId := LParceriaId;
+    LAgendamento.DisponibilidadeId := LDisponibilidadeId;
+    LAgendamento.Origem := JsonString(AData, 'origem', 'clinica');
+    if Trim(LAgendamento.Origem) = '' then
+      LAgendamento.Origem := 'clinica';
     LAgendamento.Observacao := JsonString(AData, 'observacao', '');
     LAgendamento.CriadoEm := TConstants.AgoraClinica;
     LAgendamento.CriadoPor := JsonInteger(AData, 'criado_por', 0);
@@ -571,7 +722,7 @@ end;
 procedure TAgendaService.Atualizar(AId: Integer; AData: TJSONObject);
 var
   LAgendamento: TModelAgendamento;
-  LPacienteId, LProfissionalId, LProcedimentoId, LParceriaId: Integer;
+  LPacienteId, LProfissionalId, LProcedimentoId, LParceriaId, LDisponibilidadeId: Integer;
   LProfissional, LProcedimento, LData, LHoraInicio, LHoraFim, LStatus: string;
   LInicio, LFim: TDateTime;
 begin
@@ -615,8 +766,12 @@ begin
       raise EAgendaValidacao.Create('Transicao de status nao permitida');
     ValidarHorario(LInicio, LFim);
     ValidarPacienteAtivo(LPacienteId);
-    if LStatus <> 'fila_espera' then
+    LDisponibilidadeId := LAgendamento.DisponibilidadeId;
+    if not MatchText(LStatus, ['fila_espera', 'cancelada', 'faltou']) then
+    begin
       ValidarConflito(AId, LProfissionalId, LProfissional, LInicio, LFim);
+      ValidarDisponibilidadeEPausa(LProfissionalId, LParceriaId, LInicio, LFim, LDisponibilidadeId);
+    end;
 
     LAgendamento.PacienteId := LPacienteId;
     LAgendamento.ProfissionalId := LProfissionalId;
@@ -628,6 +783,7 @@ begin
     LAgendamento.Status := LStatus;
     LAgendamento.Prioridade := JsonString(AData, 'prioridade', LAgendamento.Prioridade);
     LAgendamento.ParceriaId := LParceriaId;
+    LAgendamento.DisponibilidadeId := LDisponibilidadeId;
     LAgendamento.Observacao := JsonString(AData, 'observacao', LAgendamento.Observacao);
     LAgendamento.SalvaNoBanco(1);
   finally
