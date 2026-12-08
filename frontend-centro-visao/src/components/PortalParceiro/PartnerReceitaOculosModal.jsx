@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, Eye, Glasses, Loader2, Printer, X } from 'lucide-react';
 import { obterReceitaOculosPortal } from '../../api/portalParceiro';
-import { formatCEP, formatCNPJ, formatDate, formatPhone } from '../../utils/formatters';
+import { formatDate } from '../../utils/formatters';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -25,20 +25,12 @@ function hasNearValues(receita) {
 }
 
 function buildPrescriptionHtml(receita, data) {
-  const clinic = data?.clinica || {};
   const paciente = data?.paciente || {};
   const consulta = data?.consulta || {};
   const cell = (value, fallback = '—') => escapeHtml(String(value || '').trim() || fallback);
   const observations = escapeHtml(receita?.observacoes || '').replaceAll('\n', '<br>');
   const showNear = hasNearValues(receita);
   const showFar = String(receita?.modo || '').toLowerCase() !== 'perto';
-
-  const addressLine = [
-    clinic?.endereco,
-    clinic?.cidade && clinic?.estado ? `${clinic.cidade} - ${clinic.estado}` : (clinic?.cidade || clinic?.estado),
-    clinic?.cep ? `CEP: ${formatCEP(clinic.cep)}` : null,
-    clinic?.telefone ? `Tel/WhatsApp: ${formatPhone(clinic.telefone)}` : null,
-  ].filter(Boolean).join(' • ');
 
   const grid = (title, obj) => `
     <div style="margin-top: 16px;">
@@ -96,29 +88,13 @@ function buildPrescriptionHtml(receita, data) {
         font-size: 12px;
         line-height: 1.4;
       }
-      @page { margin: 12mm 15mm 15mm 15mm; size: auto; }
+      @page { margin: 20mm 15mm 20mm 15mm; size: auto; }
       @media print {
         body { padding: 0; background: #ffffff !important; }
       }
     </style>
   </head>
   <body>
-    <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #065f46; padding-bottom: 12px; margin-bottom: 16px;">
-      <div style="display: flex; align-items: center; gap: 12px;">
-        <img src="/logo-centro-visao.png" alt="Centro Visão" style="width: 48px; height: 48px; object-fit: contain;" />
-        <div>
-          <h1 style="font-size: 16px; font-weight: bold; text-transform: uppercase; color: #064e3b; letter-spacing: 0.5px;">
-            ${escapeHtml(clinic?.nome || 'CENTRO VISÃO')}
-          </h1>
-          ${clinic?.cnpj ? `<div style="font-size: 10px; color: #334155; font-family: monospace; font-weight: bold; margin-top: 2px;">CNPJ: ${escapeHtml(formatCNPJ(clinic.cnpj))}</div>` : ''}
-          ${addressLine ? `<div style="font-size: 9.5px; color: #64748b; font-family: monospace; margin-top: 2px;">${escapeHtml(addressLine)}</div>` : ''}
-        </div>
-      </div>
-      <div style="text-align: right; font-size: 10px; color: #64748b;">
-        <div style="font-weight: bold; color: #0f172a; text-transform: uppercase;">Receituário Óptico</div>
-        <div>Emissão: ${new Date().toLocaleDateString('pt-BR')}</div>
-      </div>
-    </div>
 
     <div style="text-align: center; margin-bottom: 16px;">
       <h2 style="font-size: 14px; font-weight: bold; text-transform: uppercase; color: #0f172a; letter-spacing: 1px;">
@@ -158,18 +134,6 @@ function buildPrescriptionHtml(receita, data) {
         ${observations ? `<div><strong>Observações:</strong> <span style="color: #334155;">${observations}</span></div>` : ''}
       </div>
     ` : ''}
-
-    <div style="margin-top: 48px; display: flex; align-items: flex-end; justify-content: space-between; font-size: 10px;">
-      <div style="color: #64748b;">
-        <div>Validade desta prescrição: 12 meses a contar da data de emissão.</div>
-        <div style="margin-top: 2px;">Prescrição emitida via sistema eletrônico Centro Visão.</div>
-      </div>
-      <div style="text-align: center; width: 250px;">
-        <div style="border-bottom: 1px solid #0f172a; margin-bottom: 6px;"></div>
-        <div style="font-weight: bold; color: #0f172a; font-size: 11px;">${escapeHtml(consulta?.profissional || 'Optometrista Responsável')}</div>
-        <div style="color: #64748b; font-size: 9.5px;">Optometrista Responsável</div>
-      </div>
-    </div>
   </body>
   </html>`;
 }
